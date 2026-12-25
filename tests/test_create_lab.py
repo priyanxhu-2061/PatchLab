@@ -279,5 +279,8 @@ def test_requests_are_not_in_the_lab(recipe_id):
         assert not list(folder.rglob(name))
     outputs = [command("hint")[1] for _ in range(3)] + [command("check")[1]]
     for text in map(json.dumps, outputs):
-        for secret in ("visitors.json", "lookups", "/orders/", "/addresses/", "/find", "Baker", "failures", "2019", "shop-data"):
+        for secret in (
+            "visitors.json", "lookups", "failures", "/orders/", "/addresses/", "/find", "Baker",
+            "2019", "shop-data",
+        ):
             assert secret not in text

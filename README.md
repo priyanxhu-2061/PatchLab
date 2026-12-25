@@ -64,14 +64,15 @@ The first lab with a sample app asks before it downloads FastAPI, httpx and pyte
 | Level | Bug | What a tester reports | Works in |
 | --- | --- | --- | --- |
 | Easy | A login check is missing (A07:2025, CWE-306) | Someone read private information without logging in | Sample apps and your own project |
+| Easy | An error message reveals internal details (A10:2025, CWE-209) | An error message told them how the app works inside | Sample apps |
 | Medium | An owner check is missing (A01:2025, CWE-639) | A user opened a record that belongs to someone else | Sample apps |
 | Medium | A database query is built from raw text (A05:2025, CWE-89) | Odd punctuation in a search returned a record that does not match | Sample apps |
-| Easy | Error messages reveal internal details | | Planned |
 | Hard | A user can set a field such as `role` | | Planned |
 | Hard | An expired login token is still accepted | | Planned |
 
-For a medium lab, run `/patchlab:start shop medium`. PatchLab chooses one of the two medium bugs. To
-prove these bugs it needs real users and records, which it knows only in the sample apps.
+For a medium lab, run `/patchlab:start shop medium`. PatchLab chooses one of the two bugs at that level.
+Most bugs work only in the sample apps, because PatchLab must know their users and records, and how to
+make a route fail. Labs in your own project always use the missing login check.
 
 ## Sample apps
 
@@ -81,8 +82,8 @@ prove these bugs it needs real users and records, which it knows only in the sam
 | `clinic` | A parameter with `Depends(...)` and `OAuth2PasswordBearer` |
 | `school` | A parameter with `Annotated[..., Depends(...)]` |
 
-Each app has four places for the easy bug and three for each medium bug, so there are 30 different
-labs. The search routes use a small SQLite database that exists only in memory.
+Each app has four places for the missing login check and three for each other bug, so there are 39
+different labs. The search routes use a small SQLite database that exists only in memory.
 
 ## Use your own project
 
@@ -131,19 +132,21 @@ Scan only code that you own or have permission to check.
 4. It renames some local variables, so that comparing files does not point straight at the bug.
 5. For each route, it checks the copy at three points:
 
-| Copy | Visitor who should be refused | Project's own tests |
+| Copy | Private information | Project's own tests |
 | --- | --- | --- |
-| Clean | Refused | Pass, or there are none |
-| With the bug | Let in | Same result as the clean copy |
-| Restored | Refused again | Same result as the clean copy |
+| Clean | Protected | Pass, or there are none |
+| With the bug | Open | Same result as the clean copy |
+| Restored | Protected again | Same result as the clean copy |
 
-   Who that visitor is depends on the bug:
+   How PatchLab tests this depends on the bug:
 
-   - Missing login check: someone without a valid login.
-   - Missing owner check: a different user. PatchLab also checks that the owner can still open the
-     record.
-   - Raw SQL: a user who searches for two texts that try to change the query. PatchLab also checks
-     that ordinary names still work, including one with an apostrophe.
+   - Missing login check: it asks without a valid login.
+   - Missing owner check: it asks as a different user. It also checks that the owner can still open
+     the record.
+   - Raw SQL: it searches for two texts that try to change the query. It also checks that ordinary
+     names still work, including one with an apostrophe.
+   - Leaking error: it makes the route fail, and looks for words in the answer that must stay inside
+     the app, such as a table name. It keeps only whether it found one, not the text of the answer.
 
 6. It plants the bug again in the first route that passes, and saves the answer in a separate folder.
 7. It takes the fingerprint again. If your project changed, it deletes the lab and tells you.
@@ -167,7 +170,7 @@ network access, so use only projects you trust.
 
 ## Limits
 
-- There are three bug types, and labs use GET routes in FastAPI projects only.
+- There are four bug types, and labs use GET routes in FastAPI projects only.
 - PatchLab refuses a project that contains a full remote database address, such as
   `postgresql://user@db.example.com/app`. It does not notice a host stored on its own, such as
   `DB_HOST = "db.example.com"`. Do not use a project whose code or tests can reach a live database.
@@ -176,10 +179,13 @@ network access, so use only projects you trust.
   custom operation IDs.
 - A determined student can find the answer. It is an ordinary file on your computer, the hook only
   prevents accidents, and the original sample apps are public.
-- In easy labs, `check` relies on the project's own tests to notice a fix that locks out real users.
+- For a missing login check, `check` relies on the project's own tests to notice a fix that
+  locks out real users.
   If your project does not test the route with a logged-in user, `passed` can be wrong.
 - In medium labs, `check` looks at status codes. A fix that answers a refused request with 200 and an
   empty result counts as not fixed.
+- In leaking error labs, `check` looks for a fixed list of words. A message that describes the inside
+  of the app in other words would pass.
 - In raw SQL labs, `check` tries two attacks. A filter written to stop exactly these two would pass.
 - `/patchlab:scan` looks only for missing login checks, not for the other bugs.
 - When you use Claude in a lab, it may read the project's code. Do not use confidential projects.
@@ -200,7 +206,7 @@ network access, so use only projects you trust.
 | `project_tests_fail` | The project's tests fail before planting | Fix the tests first |
 | `no_matching_code` | No route has a security check in a supported form | Use a sample app |
 | `no_valid_lab` | Matching routes were found, but none made a fair lab | Use a sample app |
-| `level_needs_sample` | Medium labs need known users and records | Use a sample app, or the level easy |
+| `level_needs_sample` | This bug works only in the sample apps | Use a sample app, or the level easy without `--recipe` |
 | `lab_not_finished` | The lab has no passing check yet | Run `check`, or give up |
 | `no_login_checks` | The scan found no login check at all | Check whether the app should have a login |
 | `original_unprotected` | **A real problem:** a route in your project seems to need a login but is open | Check the route named in the message |
@@ -272,13 +278,15 @@ it to `RECIPES` in `recipes/__init__.py`. A recipe has:
 - `plant`, which returns the changed source and leaves every other byte alone
 - `visits`, which lists the requests that test the route
 - `is_safe`, `is_open` and `still_works`, which judge the answers to those requests
-- the messages that `check` shows, and the level, OWASP category, briefing, three hints, lesson and prevention
+- the messages that `check` shows, and the level, OWASP category, briefing, three hints, lesson and
+  prevention
 
-A recipe that needs known users or records reads them from `visitors.json` or `lookups.json` in
-`sample_apps/`. These files are never copied into a lab.
+A recipe that needs known users or records reads them from `visitors.json`, `lookups.json` or
+`failures.json` in `sample_apps/`. These files are never copied into a lab.
 
 More detail: [design](DESIGN.md), [first plan](PLAN.md),
 [owner check plan](docs/plans/2-record-owner.md), [raw SQL plan](docs/plans/3-raw-sql.md),
+[leaking error plan](docs/plans/4-leaking-errors.md),
 [trial results](TRIAL.md),
 [student test](docs/student-test/README.md).
 

@@ -94,12 +94,12 @@ For 2026 each route returns data for the logged-in user. For any other year it f
 }
 ```
 
-- [ ] **Step 1:** Write failing tests, run for each app:
+- [x] **Step 1:** Write failing tests, run for each app:
   - `test_failures_match_the_app`: for each of the 3 entries, `works` gives 200, `fails` gives 503 without a hidden word, and `fails` gives 401 without the headers.
   - `test_failing_routes_fit_no_older_recipe`: the older recipes still find 4, 3 and 3 candidates.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Add the routes and `failures.json`. In each app's own tests, check that 2026 works and that 2019 gives 503. Do not test the message there: that test would catch the bug, so the route could not be used for a lab.
-- [ ] **Step 4:** Run all tests. Expected: pass, including the clean scan. Commit: `add routes that can fail to the sample apps`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Add the routes and `failures.json`. In each app's own tests, check that 2026 works and that 2019 gives 503. Do not test the message there: that test would catch the bug, so the route could not be used for a lab.
+- [x] **Step 4:** Run all tests. Expected: pass, including the clean scan. Commit: `add routes that can fail to the sample apps`.
 
 ---
 
@@ -130,10 +130,10 @@ class Reply:
 - `is_safe`, `is_open` and `still_works` take `replies: tuple[Reply, ...]`. The older recipes read only `status`.
 - The comparison ignores upper and lower case.
 
-- [ ] **Step 1:** Write failing tests: `test_hidden_word_in_body`, `test_hidden_word_in_header`, `test_hidden_word_ignores_case`, `test_no_hidden_word`, and `test_answer_text_is_not_returned`, which checks that the probe's output does not contain the body.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement. In existing tests, change only how replies are written.
-- [ ] **Step 4:** Run all tests. Expected: pass. Commit: `let the probe look for hidden words`.
+- [x] **Step 1:** Write failing tests: `test_hidden_word_in_body`, `test_hidden_word_in_header`, `test_hidden_word_ignores_case`, `test_no_hidden_word`, and `test_answer_text_is_not_returned`, which checks that the probe's output does not contain the body.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement. In existing tests, change only how replies are written.
+- [x] **Step 4:** Run all tests. Expected: pass. Commit: `let the probe look for hidden words`.
 
 ---
 
@@ -178,7 +178,7 @@ The `detail` may also be the second positional argument. Requiring that `NAME` i
 | `is_open` | visit 1 is 2xx, or visit 3 leaked |
 | `still_works` | visit 2 is 200, and visit 3 is neither 500 nor 0 |
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
 
 | Test name | Input | Expected |
 | --- | --- | --- |
@@ -188,9 +188,9 @@ The `detail` may also be the second positional argument. Requiring that `NAME` i
 | `test_skips_other_handlers` | no `as`, an unused name, two handlers, two raises, a `detail` that is not a plain string, POST | no candidate |
 | `test_rules` | every row under "Facts already checked", a removed login, and all zeros | as described there |
 
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement with `ast` and `byte_range`.
-- [ ] **Step 4:** Run the tests. Expected: all pass. Commit: `add leaking error recipe`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement with `ast` and `byte_range`.
+- [x] **Step 4:** Run the tests. Expected: all pass. Commit: `add leaking error recipe`.
 
 ---
 
@@ -203,16 +203,16 @@ The `detail` may also be the second positional argument. Requiring that `NAME` i
 **Interfaces:**
 - The `level_needs_sample` message becomes: `This kind of lab works only in the sample apps, because PatchLab needs to know their users and records. Choose shop, clinic or school. For your own project, use the level easy without --recipe.`
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - `test_every_route_makes_a_valid_lab`: now 13 candidates per app, all valid.
   - `test_easy_can_choose_either_bug`, for a sample app.
   - `test_own_project_gets_the_login_bug`: `--project` with `--level easy`, and with no level.
   - `test_leaking_error_needs_sample`: the new message, and no lab is created.
   - `test_requests_are_not_in_the_lab`, also for `failures.json` and its hidden words.
   - For a leaking-error lab: `test_own_message_passes`, `test_unchanged_error_is_not_fixed`, `test_error_class_is_not_fixed`, `test_removed_handler_is_app_broken`, `test_review_explains_leak`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement. Tests that need the login bug in a sample app now ask for `missing-login-check`. Add a "Bug" column to the student result sheet, because easy labs now differ.
-- [ ] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add leaking error labs`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement. Tests that need the login bug in a sample app now ask for `missing-login-check`. Add a "Bug" column to the student result sheet, because easy labs now differ.
+- [x] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add leaking error labs`.
 
 ---
 
@@ -221,9 +221,9 @@ The `detail` may also be the second positional argument. Requiring that `NAME` i
 **Files:**
 - Modify: `.claude-plugin/plugin.json`, `README.md`, `DESIGN.md`
 
-- [ ] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one leaking-error lab: start, three hints, a fix that shows the error class, a fix that removes the handler, a correct fix, review.
-- [ ] **Step 2:** Update the README: the bug table, 39 labs instead of 30, how this bug is tested, and the limits below. Search the whole README for old counts and "Planned". Update `DESIGN.md`. Set the version to `0.4.0`.
-- [ ] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.4.0`.
+- [x] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one leaking-error lab: start, three hints, a fix that shows the error class, a fix that removes the handler, a correct fix, review.
+- [x] **Step 2:** Update the README: the bug table, 39 labs instead of 30, how this bug is tested, and the limits below. Search the whole README for old counts and "Planned". Update `DESIGN.md`. Set the version to `0.4.0`.
+- [x] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.4.0`.
 
 ## Known limits of this plan
 
