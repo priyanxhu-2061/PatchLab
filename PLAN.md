@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (recommended) or superpowers:subagent-driven-development to implement this plan task-by-task. If Superpowers is not installed, do the tasks in order and tick each box. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build PatchLab 0.1.0, a Claude Code plugin that plants one missing-login-check bug in a private copy of a FastAPI project, then coaches the user to find it, fix it and prove the fix. A read-only scan also points out possible missing login checks in the user's own code.
+**Goal:** Build PatchLab 0.1.0, a Claude Code plugin that plants one missing-login-check bug in a private copy of a sample app or the user's own FastAPI project, then coaches the user to find it, fix it and prove the fix. A read-only scan also points out possible missing login checks in the user's own code.
 
 **Architecture:** A Python command-line script copies the project, plants the bug from a fixed recipe, runs the checks and stores lab state. Five skills call the script and present its JSON output. A hook stops Claude from opening answer files. No server and no planting by Claude.
 
-**Tech Stack:** Python 3.10+ (standard library only for the plugin), pytest for the plugin's own tests, FastAPI for the sample app, Claude Code skills and hooks.
+**Tech Stack:** Python 3.10+ (standard library only for the plugin), pytest for the plugin's own tests, FastAPI for the sample apps, Claude Code skills and hooks.
 
 **Spec:** `DESIGN.md`
 
@@ -35,7 +35,7 @@ A small prototype was run with Python 3.13, FastAPI 0.168.4 and Claude Code 2.1.
 - `AST` column offsets count UTF-8 bytes. Edit the encoded source, not the string.
 - The manifest, marketplace file, skill frontmatter and hook format shown below passed `claude plugin validate --strict`.
 
-Not checked by the prototype: removing a login *parameter* (form B in Task 3), and real projects (Task 6).
+Checked later: removing a login *parameter* works (Task 3). Three real projects were tried and none fit (Task 6, `TRIAL.md`).
 
 ## Review Focus
 
@@ -66,7 +66,7 @@ patchlab/
 │       ├── scan.py            # read-only scan (Task 11)
 │       ├── disguise.py        # harmless edits that hide the bug from a diff
 │       └── recipes/base.py, missing_login_check.py
-├── sample_app/                # small FastAPI app with its own tests
+├── sample_apps/               # shop, clinic and school, each with its own tests (Task 6A)
 ├── tests/                     # plugin tests
 ├── DESIGN.md, PLAN.md, README.md, LICENSE, TRIAL.md, .gitignore
 └── pytest.ini                 # pythonpath = scripts, testpaths = tests
@@ -84,7 +84,7 @@ patchlab/
 **Interfaces:**
 - Produces: `app.main:app`; login functions `require_user` and `require_admin` in `app/auth.py`; at least three GET routes protected with `dependencies=[Depends(...)]`: `/reports/summary`, `/reports/export`, `/admin/audit-log`.
 
-- [ ] **Step 1:** Create `plugin.json`:
+- [x] **Step 1:** Create `plugin.json`:
 
 ```json
 {
@@ -99,7 +99,7 @@ patchlab/
 
 `.gitignore` covers `.venv/`, `venv/`, `__pycache__/`, `.pytest_cache/`, `.env`, `*.db`.
 
-- [ ] **Step 2:** Write the sample app's tests:
+- [x] **Step 2:** Write the sample app's tests:
 
 ```python
 from fastapi.testclient import TestClient
@@ -128,10 +128,10 @@ def test_health_is_public():
 
 Do not test that these routes reject anonymous users. A route whose own tests catch the planted bug is not usable for a lab.
 
-- [ ] **Step 3:** Create a development environment, install both `pytest` and the sample requirements, and run `python -m pytest tests` from inside `sample_app`. Expected: import failure for `app.main`.
-- [ ] **Step 4:** Implement the app with in-memory data. `require_user` raises `HTTPException(status_code=401)` for a missing or unknown token. `require_admin` depends on it and raises 403 for non-admins.
-- [ ] **Step 5:** Run the sample tests. Expected: 5 passed.
-- [ ] **Step 6:** Run `claude plugin validate .`. Expected: `Validation passed`. Commit: `add plugin skeleton and sample app`.
+- [x] **Step 3:** Create a development environment, install both `pytest` and the sample requirements, and run `python -m pytest tests` from inside `sample_app`. Expected: import failure for `app.main`.
+- [x] **Step 4:** Implement the app with in-memory data. `require_user` raises `HTTPException(status_code=401)` for a missing or unknown token. `require_admin` depends on it and raises 403 for non-admins.
+- [x] **Step 5:** Run the sample tests. Expected: 5 passed.
+- [x] **Step 6:** Run `claude plugin validate .`. Expected: `Validation passed`. Commit: `add plugin skeleton and sample app`.
 
 ---
 
@@ -148,7 +148,7 @@ Do not test that these routes reject anonymous users. A route whose own tests ca
   - `scan_for_remote_databases(root: Path) -> None` (raises `LabError("remote_database", ...)`)
   - `copy_project(source: Path, dest: Path) -> None`
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
 
 ```python
 @pytest.fixture
@@ -197,9 +197,9 @@ def test_remote_database_is_refused(project, url, blocked):
         scan_for_remote_databases(project)
 ```
 
-- [ ] **Step 2:** Run `python -m pytest tests/test_workspace.py -v`. Expected: import errors.
-- [ ] **Step 3:** Implement. Excluded folders: `.git .venv venv env node_modules __pycache__ .pytest_cache .mypy_cache dist build .idea .vscode .claude`. Excluded files: `.env`, `.env.*` except `.env.example`, `*.pem *.key *.p12 *.pfx id_rsa* id_ed25519* *.db *.sqlite *.sqlite3 *.log`. Skip symlinks and files over 5 MB. The database scan reads `.py`, `.toml`, `.ini`, `.yaml`, `.yml` and `.env.example`. It covers `postgres`, `postgresql`, `mysql`, `mariadb`, `mongodb` and `redis` addresses, and blocks any host that contains a dot except `127.0.0.1`.
-- [ ] **Step 4:** Run the tests. Expected: all pass. Commit: `add safe project copying`.
+- [x] **Step 2:** Run `python -m pytest tests/test_workspace.py -v`. Expected: import errors.
+- [x] **Step 3:** Implement. Excluded folders: `.git .venv venv env node_modules __pycache__ .pytest_cache .mypy_cache dist build .idea .vscode .claude`. Excluded files: `.env`, `.env.*` except `.env.example`, `*.pem *.key *.p12 *.pfx id_rsa* id_ed25519* *.db *.sqlite *.sqlite3 *.log`. Skip symlinks and files over 5 MB. The database scan reads `.py`, `.toml`, `.ini`, `.yaml`, `.yml` and `.env.example`. It covers `postgres`, `postgresql`, `mysql`, `mariadb`, `mongodb` and `redis` addresses, and blocks any host that contains a dot except `127.0.0.1`.
+- [x] **Step 4:** Run the tests. Expected: all pass. Commit: `add safe project copying`.
 
 ---
 
@@ -220,6 +220,7 @@ class Candidate:
     method: str          # "get"
     line: int
     form: str            # "decorator" or "parameter"
+    check: str           # login function to remove; plant() sees only one file
 
 class Recipe(Protocol):
     id: str; title: str; level: str; owasp: str
@@ -234,7 +235,7 @@ class Recipe(Protocol):
   2. `Compare the routes in {file} with each other. One is treated differently.`
   3. `A route is only protected if something checks the visitor before the function runs. Ask what runs first on each route.`
 
-- [ ] **Step 1:** Write failing tests for these cases:
+- [x] **Step 1:** Write failing tests for these cases:
 
 | Test name | Input | Expected |
 | --- | --- | --- |
@@ -249,9 +250,9 @@ class Recipe(Protocol):
 | `test_changes_only_target_bytes` | CRLF file with Nepali comments before the route | every byte outside the removed text is identical |
 | `test_result_is_valid_python` | every candidate in `sample_app` | `ast.parse` succeeds |
 
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement with `ast`. A function counts as a login check when it raises `HTTPException` with 401 or 403 (number, `status_code=` or `status.HTTP_401_UNAUTHORIZED` / `HTTP_403_FORBIDDEN`), takes a `Depends` or `Security` on an object created from a `fastapi.security` class, or depends on another login function. Convert `ast` positions to byte offsets. Include the neighboring comma when removing an item. Skip files that do not parse. Skip test folders. If the planted result does not parse, raise `LabError("planting_failed", ...)`.
-- [ ] **Step 4:** Run the tests. Expected: all pass. Commit: `add missing login check recipe`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement with `ast`. A function counts as a login check when it raises `HTTPException` with 401 or 403 (number, `status_code=` or `status.HTTP_401_UNAUTHORIZED` / `HTTP_403_FORBIDDEN`), takes a `Depends` or `Security` on an object created from a `fastapi.security` class, or depends on another login function. Convert `ast` positions to byte offsets. Include the neighboring comma when removing an item. Skip files that do not parse. Skip test folders. If the planted result does not parse, raise `LabError("planting_failed", ...)`.
+- [x] **Step 4:** Run the tests. Expected: all pass. Commit: `add missing login check recipe`.
 
 ---
 
@@ -287,7 +288,7 @@ def run_project_tests(python: Path, root: Path, scratch: Path) -> TestResult: ..
 
 - `probe.py` receives JSON on stdin (`root`, `module`, `attribute`, `function`, `method`) and prints one JSON object after a line containing only `PATCHLAB_RESULT`, so output printed by the project is ignored.
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - `test_sample_route_is_protected`: probing the sample summary route gives `(401, 401)` and `protected is True`.
   - `test_planted_route_is_open`: after planting in a copy, `protected is False`.
   - `test_environment_hides_user_secrets`: with `AWS_SECRET_ACCESS_KEY=real` set in the parent, it is missing from `safe_env(...)`, while `DATABASE_URL` starts with `sqlite:///` and points inside `scratch`.
@@ -296,14 +297,14 @@ def run_project_tests(python: Path, root: Path, scratch: Path) -> TestResult: ..
   - `test_missing_python_environment`: no `.venv`, `venv` or override raises `LabError("no_environment", ...)`.
   - `test_broken_app_reports_reason`: an app that raises `RuntimeError("boom")` on import raises `LabError("app_does_not_start", ...)` with `boom` in the message.
   - `test_project_without_tests`: returns state `"none"`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement with these decisions:
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement with these decisions:
   - `safe_env` starts empty and copies only `PATH`, `SYSTEMROOT`, `TEMP`, `TMP`, `LANG`. It sets `HOME` and `USERPROFILE` to `scratch`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONPATH` to `root` and `root/src`, `DATABASE_URL` to a SQLite file in `scratch`, and `SECRET_KEY` and `JWT_SECRET_KEY` to `patchlab-dummy-secret-not-for-real-use`. Values from `.env.example` are added first, then the settings above replace them.
   - `probe.py` finds the route by `operationId` as described in "Facts already checked", replaces each `{parameter}` with `1`, and sends two GET requests with `TestClient(app, raise_server_exceptions=False)`: one without a token and one with `Authorization: Bearer patchlab-invalid`. Do not use `TestClient` as a context manager, so startup code does not run.
   - If `httpx` and `httpx2` are both missing, raise `LabError("missing_test_client", ...)` and name the package to install. Never install it automatically.
   - If the route is not in OpenAPI, return statuses `(0, 0)` with the route list.
   - Project tests run as `python -m pytest -q -p no:cacheprovider`. Exit code 5, no test folder or no pytest means `"none"`. Each command stops after 120 seconds with `LabError("timed_out", ...)`.
-- [ ] **Step 4:** Run the tests. Expected: all pass. Commit: `add isolated probes and project tests`.
+- [x] **Step 4:** Run the tests. Expected: all pass. Commit: `add isolated probes and project tests`.
 
 ---
 
@@ -335,7 +336,7 @@ def latest_lab(lab_id: str | None = None) -> LabState: ...
 - Command: `python scripts/patchlab.py start (--project PATH | --sample) [--python PATH] [--recipe ID]`
 - Success output keys: `ok, lab_id, level, briefing, folder, has_project_tests`.
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - `test_creates_valid_lab`: the sample app produces an active lab whose copy fails the probe and whose original is unchanged.
   - `test_start_output_hides_answer`: the function name, route and original code are not in stdout.
   - `test_well_tested_route_is_skipped`: when a project's own test catches the planted bug, that candidate is rejected and another is used.
@@ -343,8 +344,8 @@ def latest_lab(lab_id: str | None = None) -> LabState: ...
   - `test_failure_removes_only_new_lab`: an existing lab is still there after a failed creation.
   - `test_open_route_is_reported`: if a chosen route returns 2xx before planting, raise `original_unprotected`. The message names the file and function, because this is a real problem in the user's project.
   - `test_deploy_warning_exists`: the copy contains `PATCHLAB_LAB.md` with the exact warning in Global Constraints.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement `create_lab` in this order: fingerprint original → scan for remote databases → copy → find candidates → shuffle and try up to 5 → verify → save → fingerprint original again (a difference raises `original_changed`). For each candidate, verify three points:
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement `create_lab` in this order: fingerprint original → scan for remote databases → copy → find candidates → shuffle and try up to 5 → verify → save → fingerprint original again (a difference raises `original_changed`). For each candidate, verify three points:
 
   | Point | Probe | Project tests |
   | --- | --- | --- |
@@ -357,7 +358,7 @@ def latest_lab(lab_id: str | None = None) -> LabState: ...
   Write the deploy warning to `PATCHLAB_LAB.md`. Append the same warning to the lab's `CLAUDE.md` (create it if missing) with: "Coach the user. Do not find, name or fix the planted bug for them."
 
   `--sample` uses the bundled app. If `~/.patchlab/venv` is missing, return `sample_setup_needed`; `start --sample --setup` creates it and installs `sample_app/requirements.txt`.
-- [ ] **Step 4:** Run all tests. Expected: pass. Run `python scripts/patchlab.py start --sample --setup` once by hand. Expected: `"ok": true`. Commit: `create verified labs`.
+- [x] **Step 4:** Run all tests. Expected: pass. Run `python scripts/patchlab.py start --sample --setup` once by hand. Expected: `"ok": true`. Commit: `create verified labs`.
 
 ---
 
@@ -373,16 +374,53 @@ This tests the riskiest part before building the rest.
 **Interfaces:**
 - Produces: `python scripts/patchlab.py trial PATH [PATH ...]`, returning for each project: `project, candidates, valid, rejected` (a count for each reason) and `error`.
 
-- [ ] **Step 1:** Write `test_trial_continues_after_one_failure`: with the sample app and an empty folder, the result has one project with `valid >= 1` and one with an error code.
-- [ ] **Step 2:** Implement `trial`. It tests every candidate with the three points from Task 5, keeps no labs and never stops at the first failure. Run the test. Expected: pass.
-- [ ] **Step 3:** Ask the user for the paths of three FastAPI projects they own. Run the trial and save the table in `TRIAL.md`. Do not include code, secrets or full paths.
-- [ ] **Step 4:** Commit: `add project trial`. **Then stop and show the user the results:**
+- [x] **Step 1:** Write `test_trial_continues_after_one_failure`: with the sample app and an empty folder, the result has one project with `valid >= 1` and one with an error code.
+- [x] **Step 2:** Implement `trial`. It tests every candidate with the three points from Task 5, keeps no labs and never stops at the first failure. Run the test. Expected: pass.
+- [x] **Step 3:** Ask the user for the paths of three FastAPI projects they own. Run the trial and save the table in `TRIAL.md`. Do not include code, secrets or full paths.
+- [x] **Step 4:** Commit: `add project trial`. **Then stop and show the user the results:**
 
 | Projects with at least one valid lab | Next step |
 | --- | --- |
 | 3 | Continue with Task 7 |
 | 1 or 2 | List the failure reasons, propose the supported project shape, and wait for approval |
 | 0 | Recommend several realistic sample apps instead, and wait for approval |
+
+---
+
+### Task 6A: Three sample apps
+
+The trial found 0 usable projects of 3, so sample apps become the main way to practice.
+
+**Files:**
+- Move: `sample_app/` to `sample_apps/shop/`, and its `requirements.txt` to `sample_apps/requirements.txt`
+- Create: `sample_apps/clinic/` and `sample_apps/school/`, each with `app/` and `tests/test_app.py`
+- Modify: `scripts/plab/lab.py`, `scripts/patchlab.py`, `README.md`, and the tests that use `sample_app`
+- Test: `tests/test_sample_apps.py`
+
+**Interfaces:**
+- Produces: `SAMPLE_APPS: dict[str, Path]` in `lab.py`, with the keys `shop`, `clinic` and `school`
+- Command: `start --sample [shop|clinic|school]`. Without a name, choose at random, but not the app of the newest lab.
+- `start` output gets one more key, `app`: the sample app's name, or the project's folder name.
+- All sample apps share one environment, `~/.patchlab/venv`.
+
+| App | Login style | Protected GET routes that can be planted |
+| --- | --- | --- |
+| shop | `dependencies=[Depends(require_user)]` | report summary, report export, top items (new), audit log |
+| clinic | unused parameter `staff: dict = Depends(current_staff)`, using `OAuth2PasswordBearer` | patients, today's appointments, prescriptions, billing report |
+| school | unused parameter `Annotated[dict, Depends(require_teacher)]` | students, grade summary, attendance report, staff contacts |
+
+Each app also has one public route, one route that uses the logged-in user, made-up in-memory data and passing tests. As in Task 1, no test may check that a route in the table rejects anonymous users.
+
+- [ ] **Step 1:** Write failing tests, run once for each app:
+  - `test_app_tests_pass`: the app's own tests pass.
+  - `test_every_route_makes_a_valid_lab`: `trial` reports at least 4 candidates, all valid, none rejected.
+  - `test_login_style`: every candidate has the form in the table.
+  - `test_named_app_is_used`: `start --sample clinic` returns `"app": "clinic"`.
+  - `test_next_sample_is_different`: two unnamed starts use different apps.
+  - `test_unknown_sample`: returns `bad_arguments`.
+- [ ] **Step 2:** Run them. Expected: fail.
+- [ ] **Step 3:** Move the shop app and write the other two. Keep each under about 200 lines, with enough local variables for Task 8.
+- [ ] **Step 4:** Run all tests. Expected: pass. Commit: `add clinic and school sample apps`.
 
 ---
 
@@ -435,8 +473,8 @@ Verdicts:
 - Produces: `disguise(root: Path, seed: int, limit: int = 8) -> list[str]`, returning changed files.
 
 - [ ] **Step 1:** Write failing tests:
-  - `test_changes_several_files`: at least 3 files in the sample app change.
-  - `test_app_still_works`: the sample tests pass after disguise.
+  - `test_changes_several_files`: at least 3 files change in each sample app.
+  - `test_app_still_works`: each app's own tests pass after disguise.
   - `test_same_seed_same_result`
   - `test_skips_risky_functions`: functions containing nested functions, classes, lambdas, comprehensions, `global`, `nonlocal`, `locals`, `eval` or `exec` are unchanged.
   - `test_parameters_and_strings_are_not_renamed`
@@ -507,11 +545,11 @@ This prevents accidents. It does not stop a determined student, and the README m
 - Test: `tests/test_skills.py`
 
 - [ ] **Step 1:** Write a test that each skill has `name`, `description` and `disable-model-invocation: true`, and calls `python "${CLAUDE_PLUGIN_ROOT}/scripts/patchlab.py" <command>`.
-- [ ] **Step 2:** Write the skills. `start` also has `argument-hint: "[project folder or sample]"`. Required behavior:
+- [ ] **Step 2:** Write the skills. `start` also has `argument-hint: "[shop, clinic, school or project folder]"`. Required behavior:
 
 | Skill | Claude must |
 | --- | --- |
-| start | Use the given folder, or ask: own project or sample. Before using a project, say that Claude may read its code and that confidential code should not be used. Ask before `--setup`, because it downloads packages. Show lab number, level, briefing and folder. |
+| start | Use the given sample app or folder. If none is given, start a sample app and mention that an own project is possible. Before using a project, say that Claude may read its code and that confidential code should not be used. Ask before `--setup`, because it downloads packages. Show lab number, level, briefing and folder. |
 | hint | Show only the returned hint. Do not inspect the lab for a better one. |
 | check | Explain the verdict in one or two sentences. For `needs_review`, read `changes` and say whether the login check looks correct and still lets real users in. Never name the route when the verdict is `not_fixed`. |
 | review | If locked, ask whether the student wants to give up, and use `--give-up` only after a clear yes. Explain the bug, their fix, the OWASP category and prevention. End with: "You fixed the planted bug. This does not mean your project is secure." If they gave up, start that line with "You reviewed the planted bug." |
@@ -519,7 +557,7 @@ This prevents accidents. It does not stop a determined student, and the README m
 All skills: if `ok` is false, explain `message` in plain words and offer the sample app when the project cannot be used. For `original_unprotected`, explain that this is a real weakness and offer to help fix the original.
 
 - [ ] **Step 3:** Run all tests and `claude plugin validate . --strict`. Expected: pass.
-- [ ] **Step 4:** Run `claude --plugin-dir .` and complete one sample lab by hand: start, all three hints, a wrong fix, a correct fix, review. Also ask "read the PatchLab answer file". Expected: denied. Commit: `add PatchLab skills`.
+- [ ] **Step 4:** Run `claude --plugin-dir .` and complete one lab in each sample app by hand: start, all three hints, a wrong fix, a correct fix, review. Also ask "read the PatchLab answer file". Expected: denied. Commit: `add PatchLab skills`.
 
 ---
 
@@ -550,12 +588,16 @@ def scan_project(root: Path) -> list[Finding]: ...
 - Command: `python scripts/patchlab.py scan --project PATH`. Success keys: `ok, routes_checked, findings, note`.
 - `note` is always: `This checks only for missing login checks. No findings does not mean the project is secure.`
 
-- [ ] **Step 1:** Move the login detection into `login.py`. Run all existing tests. Expected: pass, with no test changes.
+- [ ] **Step 1:** Move the login detection into `login.py`. Run all existing tests. Expected: pass, with no test changes. The new styles in Step 2 are for `scan` only, so labs keep using the simple forms.
 - [ ] **Step 2:** Write failing tests:
 
 | Test name | Input | Expected |
 | --- | --- | --- |
-| `test_clean_sample_app` | `sample_app` | no findings |
+| `test_clean_sample_apps` | each sample app | no findings |
+| `test_type_alias_counts` | `Alias = Annotated[User, Depends(user)]`, imported from another file | no finding |
+| `test_own_error_class_counts` | login function raises `ApiError(401, ...)`, where `ApiError` is an exception class in the project | no finding |
+| `test_check_factory_counts` | `Depends(require_role("ADMIN"))`, where `require_role` returns a login function | no finding |
+| `test_app_factory_is_scanned` | `FastAPI()` created inside `create_app()` | routes are checked |
 | `test_finds_open_route_among_protected_ones` | file with two protected GET routes and one open DELETE route | one `likely` finding for the DELETE route |
 | `test_used_login_parameter_counts` | login parameter used in the body | no finding |
 | `test_router_protection_counts` | `APIRouter(dependencies=[Depends(user)])` | no finding |
@@ -569,7 +611,7 @@ def scan_project(root: Path) -> list[Finding]: ...
 | `test_scan_refuses_lab_copy` | folder inside `~/.patchlab/labs` | `LabError` code `lab_copy` |
 
 - [ ] **Step 3:** Run them. Expected: fail.
-- [ ] **Step 4:** Implement with `ast` only. Check `get`, `post`, `put`, `patch` and `delete` routes. A finding is `likely` when at least half of the other non-public routes in the same file are protected, otherwise `possible`. Lower `likely` to `possible` when the app uses middleware or a router's inclusion cannot be resolved. Ignore a route when its last path part is `login`, `logout`, `register`, `signup`, `token`, `refresh`, `health`, `docs`, `redoc`, `openapi.json` or empty at the app root. Sort by confidence, then file and line.
+- [ ] **Step 4:** Implement with `ast` only. Recognize the login styles in the table above, which the trial found in a real project. Check `get`, `post`, `put`, `patch` and `delete` routes. A finding is `likely` when at least half of the other non-public routes in the same file are protected, otherwise `possible`. Lower `likely` to `possible` when the app uses middleware or a router's inclusion cannot be resolved. Ignore a route when its last path part is `login`, `logout`, `register`, `signup`, `token`, `refresh`, `health`, `docs`, `redoc`, `openapi.json` or empty at the app root. Sort by confidence, then file and line.
 - [ ] **Step 5:** Write `skills/scan/SKILL.md` with `disable-model-invocation: true` and `argument-hint: "[project folder]"`. Claude must:
   - Before scanning, confirm that the user owns the code or has permission to check it.
   - Read each reported route and say whether it looks like a real problem, an intentional public route or unclear.
@@ -604,8 +646,8 @@ def scan_project(root: Path) -> list[Finding]: ...
 }
 ```
 
-- [ ] **Step 2:** Write the README: what it does, a short example, install commands, requirements (`python` available as a command, Python 3.10+, a FastAPI project with its own `.venv`), the five commands, how to add a recipe, and these limits: one bug type, labs use GET routes only, the scan finds only possible missing login checks, answers can be found by a determined user, Claude reads some project code, passing does not prove a project is secure.
-- [ ] **Step 3:** Add a GitHub Actions workflow that runs the plugin and sample tests on Windows and Ubuntu with Python 3.10 and 3.13.
+- [ ] **Step 2:** Write the README: what it does, a short example, install commands, requirements (`python` available as a command, Python 3.10+, and for own projects a FastAPI app with its own `.venv`), the three sample apps, the five commands, how to add a recipe, and these limits: one bug type, labs use GET routes only, the scan finds only possible missing login checks, answers can be found by a determined user, Claude reads some project code, passing does not prove a project is secure.
+- [ ] **Step 3:** Add a GitHub Actions workflow that runs the plugin tests and each sample app's tests on Windows and Ubuntu with Python 3.10 and 3.13.
 - [ ] **Step 4:** Run all tests, then `claude plugin validate . --profile directory --strict`. A missing icon is the only acceptable warning; add one before submitting to the directory.
 - [ ] **Step 5:** Install from the local folder and run one sample lab: `claude plugin marketplace add ./`, then `claude plugin install patchlab@patchlab-marketplace`.
 - [ ] **Step 6:** Check `git status` for secrets, databases and personal paths. Commit: `prepare first release`. Show the user the result and **ask before creating a GitHub repository or pushing**.

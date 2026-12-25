@@ -2,11 +2,11 @@
 
 Dec 23, 2026 · @Ai Bot
 
-PatchLab is a Claude plugin that plants one realistic security bug in a private copy of your project, then coaches you to find it, fix it and prove the fix with tests.
+PatchLab is a Claude plugin that plants one realistic security bug in a private copy of a sample app or your own project, then coaches you to find it, fix it and prove the fix with tests.
 
 ## Goals and limits
 
-Security scanners find problems for you. PatchLab trains you to find them yourself, in code you already know.
+Security scanners find problems for you. PatchLab trains you to find them yourself, in small apps that look like real ones.
 
 **Who it helps**
 
@@ -16,7 +16,8 @@ Security scanners find problems for you. PatchLab trains you to find them yourse
 **Version 1 will**
 
 - Support Python web projects, with FastAPI first.
-- Include a small sample app for people without a suitable project.
+- Include three sample apps (shop, clinic and school) as the main way to practice.
+- Accept your own project when it fits. In the [trial](TRIAL.md), 0 of 3 real projects did.
 - Plant one bug per lab and grade the fix with tests.
 
 **Version 1 will not**
@@ -31,7 +32,7 @@ PatchLab fails if it changes the real project, gives away the answer, or marks a
 
 Claude Code puts the plugin name before each command, so `/lab start` becomes `/patchlab:start`.
 
-1. **`/patchlab:start`** copies the project, plants a bug and shows a short briefing. You can choose easy, medium or hard.
+1. **`/patchlab:start`** copies a sample app, plants a bug and shows a short briefing. You can name the app, or give the folder of your own project. Choosing easy, medium or hard comes with the later bug types.
 2. **You investigate** the copy and edit the code yourself.
 3. **`/patchlab:hint`** gives one hint at a time: first the area, then the file, then the idea behind the bug. It never shows the fix.
 4. **`/patchlab:check`** runs the tests and says whether the hole is closed and the app still works.
@@ -79,7 +80,7 @@ Each lab removes or weakens a protection that already exists in the code. PatchL
 | Answer guard | A hook that stops Claude from opening answer files |
 | Python script | Copies the project, plants the bug, adds harmless edits, saves lab state and runs tests |
 | Bug catalogue | One recipe file per bug: how to find a match, plant it, give hints and explain it |
-| Sample app | Provides labs without a personal project |
+| Three sample apps | Provide labs that always work, each with a different login style |
 
 **Safety rules**
 
@@ -92,8 +93,8 @@ Each lab removes or weakens a protection that already exists in the code. PatchL
 
 **When something goes wrong**
 
-- **The project does not run:** explain why and offer the sample app.
-- **No bug fits:** say so and offer the sample app.
+- **The project does not run:** explain why and offer a sample app.
+- **No bug fits:** say so and offer a sample app.
 - **The original already has the weakness:** stop, tell the user privately in the chat and offer to help fix it.
 - **Planting fails:** try up to five matching places, then delete only the new lab copy and explain why.
 
@@ -103,8 +104,9 @@ A lab is valid only when its security test passes on the original code, fails af
 
 **Version 1 is ready when**
 
-- [ ] All six bugs work in the sample app.
-- [ ] At least three bugs work in a real FastAPI project.
+- [ ] Each of the six bugs works in at least one sample app.
+- [ ] Every sample app offers at least four different places for the login bug.
+- [ ] The scan recognizes the login styles that the trial found in a real project.
 - [ ] The original project is unchanged after every test run.
 - [ ] Hints and check results never show the answer.
 - [ ] A deliberately wrong fix is rejected.
@@ -113,14 +115,16 @@ A lab is valid only when its security test passes on the original code, fails af
 **Release order**
 
 1. Build the sample app and one easy lab.
-2. Try that lab on three real FastAPI projects, then decide whether to continue.
-3. Finish the commands and release 0.1.0 with one bug, then add the other five.
-4. Test with students, fix problems and submit it to the plugin directory.
+2. Try that lab on three real FastAPI projects. Done: 0 of 3 fit, so sample apps come first.
+3. Add the clinic and school apps.
+4. Finish the commands and release 0.1.0 with one bug, then add the other five.
+5. Test with students, fix problems and submit it to the plugin directory.
 
 ## Known limits
 
 - Version 0.1.0 has one bug type, and its labs use GET routes in FastAPI projects.
-- A project needs a working Python environment. The sample app is the fallback.
+- A project needs a working Python environment. The sample apps do not need one of yours, because PatchLab sets it up once.
+- The sample apps are public, so a student could compare a lab with the original. Harmless edits make this harder, not impossible.
 - Tests can misjudge an unusual fix. Projects without their own tests get “needs review” instead of an automatic pass.
 - Claude may read some project code, so confidential projects should not be used.
 - Fixing the planted bug does not prove that the real project is secure. The scan finds only possible missing login checks, so an empty result does not prove it either.
