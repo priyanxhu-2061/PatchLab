@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -500,6 +501,10 @@ def login_lab(lab_homes, home):
 
 
 def edit_sessions(folder, old, new):
+    # Disguise renames some variables at random, such as data to data_value. Undo that first, so
+    # that the text to replace is always there.
+    file = folder / "app/sessions.py"
+    file.write_text(re.sub(r"_value\b", "", file.read_text(encoding="utf-8")), encoding="utf-8")
     edit(folder, old, new, file="app/sessions.py")
 
 
