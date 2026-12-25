@@ -6,6 +6,7 @@ from plab.disguise import disguise
 from plab.errors import LabError
 from plab.lab import SAMPLE_APPS
 from plab.recipes import RECIPES
+from plab.recipes.base import Reply
 from plab.workspace import copy_project
 
 RECIPE = RECIPES["missing-owner-check"]
@@ -127,6 +128,7 @@ def test_impossible_plant_is_refused(tmp_path):
     ((0, 0, 0), False, False, False),
 ])
 def test_owner_rules(statuses, safe, is_open, works):
-    assert RECIPE.is_safe(statuses) is safe
-    assert RECIPE.is_open(statuses) is is_open
-    assert RECIPE.still_works(statuses) is works
+    replies = tuple(map(Reply, statuses))
+    assert RECIPE.is_safe(replies) is safe
+    assert RECIPE.is_open(replies) is is_open
+    assert RECIPE.still_works(replies) is works

@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 from plab.errors import LabError
 from plab.login import FunctionNode, functions_in, get_route, last_name, parameters_of
-from plab.recipes.base import Candidate, Visit
+from plab.recipes.base import Candidate, Reply, Visit, status_of
 from plab.workspace import byte_range, parse_project
 
 # Requests for the sample apps. This file stays outside the apps, so no lab contains it.
@@ -88,16 +88,16 @@ class RawSqlQuery:
         names = (plain, lookup["apostrophe"], *attacks)
         return visit(plain, {}), *(visit(name, lookup["headers"]) for name in names)
 
-    def is_safe(self, statuses: tuple[int, ...]) -> bool:
-        without_login, _, _, *attacks = statuses
+    def is_safe(self, replies: tuple[Reply, ...]) -> bool:
+        without_login, _, _, *attacks = map(status_of, replies)
         return without_login in (401, 403) and all(s in (400, 404, 422) for s in attacks)
 
-    def is_open(self, statuses: tuple[int, ...]) -> bool:
-        without_login, _, _, *attacks = statuses
+    def is_open(self, replies: tuple[Reply, ...]) -> bool:
+        without_login, _, _, *attacks = map(status_of, replies)
         return any(200 <= status < 300 for status in (without_login, *attacks))
 
-    def still_works(self, statuses: tuple[int, ...]) -> bool:
-        _, plain, apostrophe, *attacks = statuses
+    def still_works(self, replies: tuple[Reply, ...]) -> bool:
+        _, plain, apostrophe, *attacks = map(status_of, replies)
         # The bug itself breaks names with an apostrophe. Only a fix can be blamed for that.
         attacked = any(200 <= status < 300 for status in attacks)
         return plain == 200 and (apostrophe == 200 or attacked)

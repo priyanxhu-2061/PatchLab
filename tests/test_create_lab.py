@@ -46,7 +46,7 @@ def test_creates_valid_lab(sample, scratch):
     visits = recipe.visits(answer.candidate, state.sample)
     planted = probe(PYTHON, Path(state.folder), answer.candidate, scratch, visits)
     original = probe(PYTHON, sample, answer.candidate, scratch, visits)
-    assert not recipe.is_safe(planted.statuses) and recipe.is_safe(original.statuses)
+    assert not recipe.is_safe(planted.replies) and recipe.is_safe(original.replies)
     assert fingerprint(sample) == before
 
 

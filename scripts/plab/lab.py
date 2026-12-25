@@ -17,7 +17,7 @@ from plab import store
 from plab.disguise import disguise
 from plab.errors import LabError
 from plab.recipes import RECIPES
-from plab.recipes.base import Candidate, Recipe
+from plab.recipes.base import Candidate, Recipe, status_of
 from plab.runner import ProbeResult, TestResult, find_python, probe, run_project_tests
 from plab.store import Answer, LabState
 from plab.workspace import copy_project, fingerprint, project_files, scan_for_remote_databases
@@ -50,15 +50,15 @@ class Verifier:
     def verify(self, recipe: Recipe, candidate: Candidate) -> Answer:
         """Check the clean, planted and restored copy. The copy ends up restored."""
         clean = self._probe(recipe, candidate)
-        if recipe.is_open(clean.statuses):
+        if recipe.is_open(clean.replies):
             problem = recipe.real_problem.format(file=candidate.file, function=candidate.function)
             raise LabError(
                 "original_unprotected",
                 f"Your own project has a real problem. {problem} PatchLab did not create this lab.",
             )
-        if not any(clean.statuses):
+        if not any(map(status_of, clean.replies)):
             raise Rejected("route_not_found")
-        if not (recipe.is_safe(clean.statuses) and recipe.still_works(clean.statuses)):
+        if not (recipe.is_safe(clean.replies) and recipe.still_works(clean.replies)):
             raise Rejected("clean_not_protected")
         if self.clean_tests is None:
             self.clean_tests = self._run_tests()
@@ -104,8 +104,8 @@ class Verifier:
         return True
 
     def _expect(self, recipe: Recipe, candidate: Candidate, safe: bool, failure: str) -> None:
-        statuses = self._probe(recipe, candidate).statuses
-        if recipe.is_safe(statuses) is not safe or not recipe.still_works(statuses):
+        replies = self._probe(recipe, candidate).replies
+        if recipe.is_safe(replies) is not safe or not recipe.still_works(replies):
             raise Rejected(failure)
         if self._run_tests().state != self.clean_tests.state:
             raise Rejected("project_tests_catch_bug" if not safe else "restored_tests_differ")
@@ -358,9 +358,9 @@ def _grade(state: LabState, answer: Answer) -> tuple[str, str]:
         )
     if tests.state == "none" and state.has_project_tests:
         return "app_broken", "The app starts, but its own tests can no longer be found."
-    if not recipe.still_works(result.statuses):
+    if not recipe.still_works(result.replies):
         return "app_broken", recipe.broken_message
-    if not recipe.is_safe(result.statuses):
+    if not recipe.is_safe(result.replies):
         return "not_fixed", recipe.open_message
     if tests.state == "none":
         return "needs_review", (

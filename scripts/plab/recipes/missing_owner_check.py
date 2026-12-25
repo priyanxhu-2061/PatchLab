@@ -9,7 +9,7 @@ from plab.login import (
     FunctionNode, find_login_functions, functions_in, get_route, last_name, parameter_dependency,
     parameters_of,
 )
-from plab.recipes.base import Candidate, Visit
+from plab.recipes.base import Candidate, Reply, Visit, status_of
 from plab.workspace import byte_range, parse_project
 
 # Test users and their records. This file stays outside the apps, so no lab contains it.
@@ -88,16 +88,16 @@ class MissingOwnerCheck:
         headers, own, other = visitor["headers"], visitor["own"], visitor["other"]
         return Visit({}, other), Visit(headers, own), Visit(headers, other)
 
-    def is_safe(self, statuses: tuple[int, ...]) -> bool:
-        without_login, _, other = statuses
+    def is_safe(self, replies: tuple[Reply, ...]) -> bool:
+        without_login, _, other = map(status_of, replies)
         return without_login in (401, 403) and other in REFUSED
 
-    def is_open(self, statuses: tuple[int, ...]) -> bool:
-        without_login, _, other = statuses
+    def is_open(self, replies: tuple[Reply, ...]) -> bool:
+        without_login, _, other = map(status_of, replies)
         return any(200 <= status < 300 for status in (without_login, other))
 
-    def still_works(self, statuses: tuple[int, ...]) -> bool:
-        return statuses[1] == 200
+    def still_works(self, replies: tuple[Reply, ...]) -> bool:
+        return replies[1].status == 200
 
 
 def _is_record_route(function: FunctionNode) -> bool:

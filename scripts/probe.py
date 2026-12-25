@@ -65,19 +65,21 @@ def probe(request):
             == re.sub(r"\W", "_", request["function"] + path) + "_" + method
         )
     ]
-    statuses = [0 for _ in request["visits"]]
+    replies = [(0, False) for _ in request["visits"]]
     if len(matches) == 1:
         url = re.sub(r"\{[^}]*\}", "1", matches[0])
         # Not used as a context manager, so the app's startup code does not run.
         client = TestClient(app, raise_server_exceptions=False, follow_redirects=False)
-        statuses = [
-            client.request(
+        replies = []
+        for visit in request["visits"]:
+            answer = client.request(
                 request["method"].upper(), visit["url"] or url, headers=visit["headers"]
-            ).status_code
-            for visit in request["visits"]
-        ]
+            )
+            text = f"{answer.text} {answer.headers}".lower()
+            leaked = any(word.lower() in text for word in visit["hidden"])
+            replies.append((answer.status_code, leaked))
     return {
-        "statuses": statuses, "routes": routes,
+        "replies": replies, "routes": routes,
         "path": matches[0] if len(matches) == 1 else "",
     }
 

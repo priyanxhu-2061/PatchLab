@@ -21,6 +21,19 @@ class Visit:
 
     headers: dict[str, str]
     url: str = ""  # empty: the route's own path, with 1 for every parameter
+    hidden: tuple[str, ...] = ()  # words that must not appear in the answer
+
+
+@dataclass(frozen=True)
+class Reply:
+    """What the route answered to one visit. The text of the answer is never kept."""
+
+    status: int  # 0 if the route was not found
+    leaked: bool = False  # whether a hidden word was in the body or a header
+
+
+def status_of(reply: Reply) -> int:
+    return reply.status
 
 
 class Recipe(Protocol):
@@ -44,11 +57,11 @@ class Recipe(Protocol):
     def visits(self, candidate: Candidate, sample: str) -> tuple[Visit, ...]:
         """The requests to send. `sample` is the sample app's name, or empty."""
 
-    # The rest judge the status codes of those visits.
+    # The rest judge the replies to those visits.
 
-    def is_safe(self, statuses: tuple[int, ...]) -> bool: ...
+    def is_safe(self, replies: tuple[Reply, ...]) -> bool: ...
 
-    def is_open(self, statuses: tuple[int, ...]) -> bool: ...
+    def is_open(self, replies: tuple[Reply, ...]) -> bool: ...
 
-    def still_works(self, statuses: tuple[int, ...]) -> bool:
+    def still_works(self, replies: tuple[Reply, ...]) -> bool:
         """Whether real users can still get in."""

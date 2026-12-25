@@ -4,7 +4,7 @@ from conftest import PYTHON
 from plab import runner
 from plab.errors import LabError
 from plab.recipes import RECIPES
-from plab.recipes.base import Candidate, Visit
+from plab.recipes.base import Candidate, Reply, Visit
 from plab.runner import find_app, find_python, probe, run_project_tests, safe_env
 
 RECIPE = RECIPES["missing-login-check"]
@@ -22,10 +22,14 @@ def write_app(root, code):
     return root
 
 
+def statuses(result):
+    return tuple(reply.status for reply in result.replies)
+
+
 def test_sample_route_is_protected(sample, scratch):
     result = probe(PYTHON, sample, summary_route(sample), scratch, VISITS)
-    assert result.statuses == (401, 401)
-    assert RECIPE.is_safe(result.statuses)
+    assert statuses(result) == (401, 401)
+    assert RECIPE.is_safe(result.replies)
     assert ("get", "/reports/summary") in result.routes
 
 
@@ -34,8 +38,8 @@ def test_planted_route_is_open(sample, scratch):
     file = sample / candidate.file
     file.write_bytes(RECIPE.plant(file.read_bytes(), candidate))
     result = probe(PYTHON, sample, candidate, scratch, VISITS)
-    assert result.statuses == (200, 200)
-    assert not RECIPE.is_safe(result.statuses)
+    assert statuses(result) == (200, 200)
+    assert not RECIPE.is_safe(result.replies)
 
 
 def test_path_parameters_and_noisy_output(tmp_path, scratch):
@@ -44,7 +48,7 @@ def test_path_parameters_and_noisy_output(tmp_path, scratch):
         "atexit.register(print, 'bye')\napp = FastAPI()\n"
         "@app.get('/items/{item_id}/x')\ndef a(item_id: int):\n    return item_id\n"
     ))
-    assert probe(PYTHON, root, ANY, scratch, VISITS).statuses == (200, 200)
+    assert statuses(probe(PYTHON, root, ANY, scratch, VISITS)) == (200, 200)
 
 
 def test_visits_with_their_own_url(tmp_path, scratch):
@@ -54,9 +58,47 @@ def test_visits_with_their_own_url(tmp_path, scratch):
         "    return {}['missing'] if item_id == 7 and x_who == 'me' else 1\n"
     ))
     visits = (Visit({"X-Who": "me"}, "/items/7"), Visit({}, "/items/7"), Visit({"X-Who": "me"}))
-    assert probe(PYTHON, root, ANY, scratch, visits).statuses == (500, 200, 200)
+    assert statuses(probe(PYTHON, root, ANY, scratch, visits)) == (500, 200, 200)
     missing = Candidate("main.py", "b", "get", 1, "decorator", "user")
-    assert probe(PYTHON, root, missing, scratch, visits).statuses == (0, 0, 0)
+    assert statuses(probe(PYTHON, root, missing, scratch, visits)) == (0, 0, 0)
+
+
+LEAKY = """
+from fastapi import Response
+app = FastAPI()
+@app.get("/a")
+def a(response: Response):
+    response.headers["X-Debug"] = "Table-Orders"
+    return "No such file: /srv/app"
+"""
+
+
+@pytest.mark.parametrize("hidden,leaked", [
+    (("/srv/app",), True),
+    (("other", "NO SUCH FILE"), True),
+    (("table-orders",), True),
+    (("other",), False),
+    ((), False),
+])
+def test_hidden_words(tmp_path, scratch, hidden, leaked):
+    root = write_app(tmp_path / "p", LEAKY)
+    [reply] = probe(PYTHON, root, ANY, scratch, (Visit({}, "/a", hidden),)).replies
+    assert reply == Reply(200, leaked)
+
+
+def test_answer_text_is_not_returned(tmp_path, scratch, monkeypatch):
+    outputs = []
+    run = runner._run
+
+    def record(*args):
+        process = run(*args)
+        outputs.append(process.stdout)
+        return process
+
+    monkeypatch.setattr(runner, "_run", record)
+    root = write_app(tmp_path / "p", LEAKY)
+    probe(PYTHON, root, ANY, scratch, (Visit({}, "/a", ("/srv/app",)),))
+    assert len(outputs) == 1 and "No such file" not in outputs[0]
 
 
 def test_redirect_to_login_page_is_not_followed(tmp_path, scratch):
@@ -65,14 +107,14 @@ def test_redirect_to_login_page_is_not_followed(tmp_path, scratch):
         "@app.get('/a')\ndef a():\n    return RedirectResponse('/login')\n"
         "@app.get('/login')\ndef login():\n    return 1\n"
     ))
-    assert probe(PYTHON, root, ANY, scratch, VISITS).statuses == (307, 307)
+    assert statuses(probe(PYTHON, root, ANY, scratch, VISITS)) == (307, 307)
 
 
 def test_missing_route_gives_zero(tmp_path, scratch):
     root = write_app(tmp_path / "p", "app = FastAPI()\n@app.get('/b')\ndef b():\n    return 1\n")
     result = probe(PYTHON, root, ANY, scratch, VISITS)
-    assert result.statuses == (0, 0) and result.routes == {("get", "/b")}
-    assert not RECIPE.is_safe(result.statuses)
+    assert statuses(result) == (0, 0) and result.routes == {("get", "/b")}
+    assert not RECIPE.is_safe(result.replies)
 
 
 def test_startup_code_does_not_run(tmp_path, scratch):
@@ -81,7 +123,7 @@ def test_startup_code_does_not_run(tmp_path, scratch):
         "@asynccontextmanager\nasync def life(app):\n    raise RuntimeError('started')\n    yield\n"
         "app = FastAPI(lifespan=life)\n@app.get('/a')\ndef a():\n    return 1\n"
     ))
-    assert probe(PYTHON, root, ANY, scratch, VISITS).statuses == (200, 200)
+    assert statuses(probe(PYTHON, root, ANY, scratch, VISITS)) == (200, 200)
 
 
 def test_environment_hides_user_secrets(tmp_path, scratch, monkeypatch):

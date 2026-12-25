@@ -10,7 +10,7 @@ from plab.login import (
     FunctionNode, depends_on, find_login_functions, functions_in, get_route, parameter_dependency,
     parameters_of,
 )
-from plab.recipes.base import Candidate, Visit
+from plab.recipes.base import Candidate, Reply, Visit, status_of
 from plab.workspace import byte_range, parse_project
 
 
@@ -75,13 +75,13 @@ class MissingLoginCheck:
     def visits(self, candidate: Candidate, sample: str) -> tuple[Visit, ...]:
         return Visit({}), Visit({"Authorization": "Bearer patchlab-invalid"})
 
-    def is_safe(self, statuses: tuple[int, ...]) -> bool:
-        return all(status in (401, 403) for status in statuses)
+    def is_safe(self, replies: tuple[Reply, ...]) -> bool:
+        return all(status in (401, 403) for status in map(status_of, replies))
 
-    def is_open(self, statuses: tuple[int, ...]) -> bool:
-        return any(200 <= status < 300 for status in statuses)
+    def is_open(self, replies: tuple[Reply, ...]) -> bool:
+        return any(200 <= status < 300 for status in map(status_of, replies))
 
-    def still_works(self, statuses: tuple[int, ...]) -> bool:
+    def still_works(self, replies: tuple[Reply, ...]) -> bool:
         return True  # only the project knows a real login, so its own tests cover this
 
 

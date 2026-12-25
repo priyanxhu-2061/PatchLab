@@ -5,7 +5,7 @@ import pytest
 
 from plab.errors import LabError
 from plab.recipes import RECIPES
-from plab.recipes.base import Candidate
+from plab.recipes.base import Candidate, Reply
 
 SAMPLE_APP = Path(__file__).parent.parent / "sample_apps/shop"
 RECIPE = RECIPES["missing-login-check"]
@@ -163,5 +163,6 @@ def test_stale_candidate_is_refused():
     ((500, 500), False, False),
 ])
 def test_login_rules(statuses, safe, is_open):
-    assert (RECIPE.is_safe(statuses), RECIPE.is_open(statuses)) == (safe, is_open)
-    assert RECIPE.still_works(statuses)
+    replies = tuple(map(Reply, statuses))
+    assert (RECIPE.is_safe(replies), RECIPE.is_open(replies)) == (safe, is_open)
+    assert RECIPE.still_works(replies)

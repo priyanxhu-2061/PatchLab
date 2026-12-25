@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from plab.errors import LabError
-from plab.recipes.base import Candidate, Visit
+from plab.recipes.base import Candidate, Reply, Visit
 from plab.workspace import is_test_file, parse_project, project_files
 
 PROBE = Path(__file__).parent.parent / "probe.py"
@@ -22,7 +22,7 @@ DUMMY_SECRET = "patchlab-dummy-secret-not-for-real-use"
 
 @dataclass(frozen=True)
 class ProbeResult:
-    statuses: tuple[int, ...]  # one for each visit; 0 if the route was not found
+    replies: tuple[Reply, ...]  # one for each visit
     routes: frozenset[tuple[str, str]]  # (method, path) from OpenAPI
     path: str  # of the probed route; empty if it was not found
 
@@ -151,7 +151,10 @@ def probe(
     result = json.loads(lines[len(lines) - lines[::-1].index(MARKER)])
     if "code" in result:
         raise LabError(result["code"], result["message"])
-    return ProbeResult(tuple(result["statuses"]), frozenset(map(tuple, result["routes"])), result["path"])
+    return ProbeResult(
+        tuple(Reply(*reply) for reply in result["replies"]),
+        frozenset(map(tuple, result["routes"])), result["path"],
+    )
 
 
 def run_project_tests(python: Path, root: Path, scratch: Path) -> TestResult:
