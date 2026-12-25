@@ -30,3 +30,21 @@ def test_health_is_public():
 def test_user_sees_top_items():
     items = client.get("/reports/top-items", headers=ALICE).json()
     assert [i["item"] for i in items] == ["Monitor", "Keyboard"]
+
+
+def test_user_opens_own_order():
+    assert client.get("/orders/1", headers=ALICE).json()["item"] == "Keyboard"
+
+
+def test_user_opens_own_invoice():
+    invoice = client.get("/orders/1/invoice", headers=ALICE).json()
+    assert invoice == {"order": 1, "tax": 195, "total": 1695}
+
+
+def test_user_sees_own_addresses():
+    assert [a["id"] for a in client.get("/addresses", headers=ALICE).json()] == [1]
+    assert client.get("/addresses/1", headers=ALICE).json()["city"] == "Pokhara"
+
+
+def test_missing_order():
+    assert client.get("/orders/99", headers=ALICE).status_code == 404

@@ -3,6 +3,7 @@ from app.main import app
 
 client = TestClient(app)
 TEACHER = {"X-Token": "teacher-token"}
+STUDENT = {"X-Token": "student-token"}
 
 
 def test_teacher_lists_students_of_one_year():
@@ -31,3 +32,13 @@ def test_staff_contacts():
 
 def test_health_is_public():
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_student_opens_own_records():
+    assert client.get("/grades/3", headers=STUDENT).json()["score"] == 85
+    assert client.get("/essays/1", headers=STUDENT).json()["title"] == "My village"
+    assert client.get("/messages/2", headers=STUDENT).json()["text"] == "Well done on the test"
+
+
+def test_missing_essay():
+    assert client.get("/essays/99", headers=STUDENT).status_code == 404

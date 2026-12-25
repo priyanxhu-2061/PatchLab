@@ -1,10 +1,13 @@
+import json
+import subprocess
+
 import pytest
 from conftest import PYTHON
 from test_create_lab import command
 
 from plab.lab import SAMPLE_APPS
 from plab.recipes import RECIPES
-from plab.runner import run_project_tests
+from plab.runner import run_project_tests, safe_env
 
 APPS = ["shop", "clinic", "school"]
 
@@ -47,3 +50,27 @@ def test_next_sample_is_different():
 def test_unknown_sample():
     code, output = command("start", "--sample", "bank")
     assert code == 1 and output["code"] == "bad_arguments"
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_visitors_match_the_app(name, scratch):
+    visitors = json.loads((SAMPLE_APPS[name].parent / "visitors.json").read_text())[name]
+    assert len(visitors) == 3
+    code = (
+        "import json, sys\nfrom fastapi.testclient import TestClient\nfrom app.main import app\n"
+        "c = TestClient(app)\n"
+        "print(json.dumps([[c.get(v['own'], headers=v['headers']).status_code,"
+        " c.get(v['other'], headers=v['headers']).status_code, c.get(v['other']).status_code]"
+        " for v in json.loads(sys.argv[1]).values()]))\n"
+    )
+    process = subprocess.run(
+        [str(PYTHON), "-W", "ignore", "-c", code, json.dumps(visitors)],
+        cwd=SAMPLE_APPS[name], env=safe_env(SAMPLE_APPS[name], scratch),
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(process.stdout) == [[200, 404, 401]] * 3
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_owner_routes_are_not_login_candidates(name):
+    assert len(RECIPES["missing-login-check"].find(SAMPLE_APPS[name])) == 4

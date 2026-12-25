@@ -33,3 +33,13 @@ def test_billing_report():
 
 def test_health_is_public():
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_doctor_opens_own_records():
+    assert client.get("/appointments/1", headers=DOCTOR).json()["time"] == "14:00"
+    assert client.get("/notes/1", headers=DOCTOR).json()["doctor"] == "Dev"
+    assert client.get("/referrals/2", headers=DOCTOR).json()["to"] == "Heart clinic"
+
+
+def test_missing_note():
+    assert client.get("/notes/99", headers=DOCTOR).status_code == 404

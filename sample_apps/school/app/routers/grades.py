@@ -1,9 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
-from app.data import GRADES
-from app.security import require_teacher
+from app.data import GRADES, find_record
+from app.security import get_account, require_teacher
 
 router = APIRouter(prefix="/grades", tags=["grades"])
 
@@ -27,3 +27,13 @@ def my_subject_grades(teacher: Annotated[dict, Depends(require_teacher)]):
         if grade["subject"] == teacher["subject"]:
             own.append(grade)
     return own
+
+
+@router.get("/{grade_id}")
+def get_grade(grade_id: int, account: Annotated[dict, Depends(get_account)]):
+    grade = find_record(GRADES, grade_id)
+    if grade is None:
+        raise HTTPException(404, "No such grade")
+    if grade["student_id"] != account["student_id"]:
+        raise HTTPException(404, "No such grade")
+    return grade

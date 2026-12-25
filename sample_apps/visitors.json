@@ -1,0 +1,71 @@
+{
+  "shop": {
+    "get_order": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "own": "/orders/1",
+      "other": "/orders/3"
+    },
+    "get_invoice": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "own": "/orders/1/invoice",
+      "other": "/orders/3/invoice"
+    },
+    "get_address": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "own": "/addresses/1",
+      "other": "/addresses/2"
+    }
+  },
+  "clinic": {
+    "get_appointment": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "own": "/appointments/1",
+      "other": "/appointments/2"
+    },
+    "get_note": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "own": "/notes/1",
+      "other": "/notes/2"
+    },
+    "get_referral": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "own": "/referrals/2",
+      "other": "/referrals/1"
+    }
+  },
+  "school": {
+    "get_grade": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "own": "/grades/1",
+      "other": "/grades/2"
+    },
+    "get_essay": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "own": "/essays/1",
+      "other": "/essays/2"
+    },
+    "get_message": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "own": "/messages/2",
+      "other": "/messages/1"
+    }
+  }
+}

@@ -17,3 +17,15 @@ AUDIT_LOG = [
     {"actor": "bob", "action": "created order 3"},
     {"actor": "admin", "action": "exported report"},
 ]
+
+ADDRESSES = [
+    {"id": 1, "owner": "alice", "city": "Pokhara"},
+    {"id": 2, "owner": "bob", "city": "Lalitpur"},
+]
+
+
+def find_record(records: list[dict], record_id: int) -> dict | None:
+    for record in records:
+        if record["id"] == record_id:
+            return record
+    return None
