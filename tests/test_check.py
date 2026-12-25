@@ -191,7 +191,11 @@ def test_hints_advance_and_stop_at_three(folder):
     assert [h["number"] for h in hints] == [1, 2, 3, 3]
     assert all(h["ok"] and h["of"] == 3 for h in hints)
     assert '"routers"' in hints[0]["hint"] and "reports.py" not in hints[0]["hint"]
-    assert "app/routers/reports.py" in hints[1]["hint"]
+    # The file may hold only one route, so the hint must also point to the others.
+    assert hints[1]["hint"] == (
+        "Compare the routes in app/routers/reports.py with the other routes in the app. "
+        "One is treated differently."
+    )
     assert hints[2] == hints[3]
     assert store.latest_lab().hints_used == 3
     for text in [h["hint"] for h in hints]:

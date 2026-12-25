@@ -24,7 +24,7 @@ class MissingLoginCheck:
     hints = (
         "Look at how the app decides who may call each route. "
         'The problem is somewhere in "{area}".',
-        "Compare the routes in {file} with each other. One is treated differently.",
+        "Compare the routes in {file} with the other routes in the app. One is treated differently.",
         "A route is only protected if something checks the visitor before the function runs. "
         "Ask what runs first on each route.",
     )

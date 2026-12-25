@@ -232,7 +232,7 @@ class Recipe(Protocol):
 - `MissingLoginCheck` values: `id="missing-login-check"`, `level="easy"`, `owasp="A07:2025 Authentication Failures (CWE-306)"`, `briefing="A tester says they could read private information without logging in."`
 - Hints, using `{area}` (parent folder name) and `{file}`:
   1. `Look at how the app decides who may call each route. The problem is somewhere in "{area}".`
-  2. `Compare the routes in {file} with each other. One is treated differently.`
+  2. `Compare the routes in {file} with the other routes in the app. One is treated differently.`
   3. `A route is only protected if something checks the visitor before the function runs. Ask what runs first on each route.`
 
 - [x] **Step 1:** Write failing tests for these cases:
