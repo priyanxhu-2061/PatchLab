@@ -235,7 +235,6 @@ def test_level_and_recipe():
 def test_hard_level(sample):
     code, output = command("start", "--sample", "clinic", "--level", "hard", "--python", PYTHON)
     assert code == 0 and output["level"] == "hard"
-    assert output["briefing"].startswith("A user's page shows a value")
     code, output = command("start", "--project", sample, "--level", "hard", "--python", PYTHON)
     assert code == 1 and output["code"] == "level_needs_sample"
 
@@ -243,16 +242,19 @@ def test_hard_level(sample):
 @pytest.mark.parametrize("recipe_id,report", [
     ("missing-owner-check", "A user says they opened a record that belongs to someone else."),
     ("raw-sql-query", "A tester typed some odd punctuation into a search"),
+    ("unprotected-field", "A user's page shows a value"),
+    ("expired-login", "A user says that an old device still opens their account"),
 ])
-def test_medium_briefing_matches_the_bug(recipe_id, report):
+def test_briefing_matches_the_bug(recipe_id, report):
     code, output = command("start", "--sample", "shop", "--recipe", recipe_id, "--python", PYTHON)
-    assert code == 0 and output["level"] == "medium"
+    assert code == 0
     assert output["briefing"].startswith(report)
 
 
 @pytest.mark.parametrize("level,bugs", [
     ("easy", {"missing-login-check", "leaking-error"}),
     ("medium", {"missing-owner-check", "raw-sql-query"}),
+    ("hard", {"unprotected-field", "expired-login"}),
 ])
 def test_level_can_choose_either_bug(monkeypatch, level, bugs):
     made = set()
@@ -281,16 +283,18 @@ def test_leaking_error_needs_sample(sample, home):
 
 @pytest.mark.parametrize("recipe_id", [
     "missing-owner-check", "raw-sql-query", "leaking-error", "unprotected-field",
+    "expired-login",
 ])
 def test_requests_are_not_in_the_lab(recipe_id):
     state = create_lab(SAMPLE_APPS["shop"], PYTHON, recipe_id)
     folder = Path(state.folder)
-    for name in ("visitors.json", "lookups.json", "failures.json", "changes.json"):
+    for name in ("visitors.json", "lookups.json", "failures.json", "changes.json", "sessions.json"):
         assert not list(folder.rglob(name))
     outputs = [command("hint")[1] for _ in range(3)] + [command("check")[1]]
     for text in map(json.dumps, outputs):
         for secret in (
             "visitors.json", "lookups", "failures", "/orders/", "/addresses/", "/find", "Baker",
             "2019", "shop-data", "changes.json", "/profile", "/subscription", "/seller", "987654",
+            "sessions.json", "demo-key", "/basket", "/courier", "X-Session",
         ):
             assert secret not in text

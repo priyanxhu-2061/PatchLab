@@ -16,7 +16,9 @@ FIXED = '@router.get("/summary", dependencies=[Depends(require_user)])'
 SECRETS = ["report_summary", "/reports/summary", "reports.py"]
 
 
-FIRST = ("report_summary", "get_order", "find_wish", "get_receipt", "update_profile")
+FIRST = (
+    "report_summary", "get_order", "find_wish", "get_receipt", "update_profile", "browser_user",
+)
 
 
 def summary_first(items):
@@ -49,6 +51,9 @@ def lab_homes(tmp_path_factory):
         homes["field"] = tmp_path_factory.mktemp("field_home") / "home"
         patch.setenv("PATCHLAB_HOME", str(homes["field"]))
         create_lab(SAMPLE_APPS["shop"], PYTHON, "unprotected-field")
+        homes["login"] = tmp_path_factory.mktemp("login_home") / "home"
+        patch.setenv("PATCHLAB_HOME", str(homes["login"]))
+        create_lab(SAMPLE_APPS["shop"], PYTHON, "expired-login")
     return homes
 
 
@@ -476,3 +481,69 @@ def test_review_explains_allowed_fields(field_lab):
     assert result["function"] == "update_profile" and "CWE-915" in result["owasp"]
     assert OPEN in result["planted"] and "include=" in result["original"]
     assert "Listing the forbidden fields is weaker" in result["prevention"]
+
+
+# --- An expired login is still accepted ---
+
+LOGIN = 'def browser_user(x_session: str = Header(default="")) -> dict:\n'
+TIME_CHECK = """\
+    known = read_token(x_session, "browser")
+    if known is not None and known["expires"] {} time.time():
+        raise HTTPException(status_code=401, detail="Please log in again")
+"""
+SHARED = 'return data if data["kind"] == kind else None'
+
+
+@pytest.fixture
+def login_lab(lab_homes, home):
+    return open_lab(lab_homes["login"], home)
+
+
+def edit_sessions(folder, old, new):
+    edit(folder, old, new, file="app/sessions.py")
+
+
+def test_time_check_passes(login_lab):
+    edit_sessions(login_lab, LOGIN, LOGIN + TIME_CHECK.format("<="))
+    assert check()["verdict"] == "passed"
+
+
+def test_time_check_in_shared_function_passes(login_lab):
+    edit_sessions(login_lab, SHARED, (
+        'return data if data["kind"] == kind and data["expires"] > time.time() else None'
+    ))
+    assert check()["verdict"] == "passed"
+
+
+def test_missing_time_check_is_not_fixed(login_lab):
+    result = check()
+    assert result["verdict"] == "not_fixed"
+    assert result["app_message"] == (
+        "The app works, but a login that should be refused still gets in."
+    )
+
+
+def test_reversed_time_check_is_app_broken(login_lab, monkeypatch):
+    edit_sessions(login_lab, LOGIN, LOGIN + TIME_CHECK.format(">"))
+    assert check()["verdict"] == "app_broken"
+    # PatchLab must notice this by itself, even if the app's own tests do not.
+    monkeypatch.setattr(lab, "run_project_tests", lambda *_: lab.TestResult("passed", ""))
+    result = check()
+    assert result["verdict"] == "app_broken"
+    assert "a good login can no longer get in" in result["app_message"]
+
+
+def test_removed_signature_check_is_not_fixed(login_lab, monkeypatch):
+    edit_sessions(login_lab, LOGIN, LOGIN + TIME_CHECK.format("<="))
+    edit_sessions(login_lab, "if not hmac.compare_digest(signature.encode(), sign(text).encode()):", (
+        "if not signature:"
+    ))
+    # The app's own tests notice a forged login too. PatchLab must not depend on that.
+    monkeypatch.setattr(lab, "run_project_tests", lambda *_: lab.TestResult("passed", ""))
+    assert check()["verdict"] == "not_fixed"
+
+
+def test_review_explains_expired_login(login_lab):
+    result = review(give_up=True)
+    assert result["function"] == "browser_user" and "CWE-613" in result["owasp"]
+    assert "time.time()" in result["original"] and "time.time()" not in result["planted"]
