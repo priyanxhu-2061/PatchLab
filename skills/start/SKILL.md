@@ -1,7 +1,7 @@
 ---
 name: start
 description: Start a PatchLab lab, a private copy of a sample app or your own FastAPI project with one planted security bug to find and fix
-argument-hint: "[shop, clinic, school or project folder] [easy or medium]"
+argument-hint: "[shop, clinic, school or project folder] [easy, medium or hard]"
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,7 @@ The user asked for: `$ARGUMENTS`
    - `shop`, `clinic` or `school`: use `--sample NAME`.
    - A folder: use `--project "FOLDER"`. First tell the user that PatchLab runs the project's code and tests on this computer, that you may read its code, and that confidential projects and projects that can reach a live database should not be used. Continue only if they agree.
 
-   If the user gave a level, add `--level easy` or `--level medium`. Otherwise PatchLab uses easy. Medium works only with the sample apps.
+   If the user gave a level, add `--level easy`, `--level medium` or `--level hard`. Otherwise PatchLab uses easy. Medium and hard work only with the sample apps.
 
 2. Run one command:
 

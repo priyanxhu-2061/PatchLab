@@ -16,7 +16,7 @@ FIXED = '@router.get("/summary", dependencies=[Depends(require_user)])'
 SECRETS = ["report_summary", "/reports/summary", "reports.py"]
 
 
-FIRST = ("report_summary", "get_order", "find_wish", "get_receipt")
+FIRST = ("report_summary", "get_order", "find_wish", "get_receipt", "update_profile")
 
 
 def summary_first(items):
@@ -46,6 +46,9 @@ def lab_homes(tmp_path_factory):
         homes["error"] = tmp_path_factory.mktemp("error_home") / "home"
         patch.setenv("PATCHLAB_HOME", str(homes["error"]))
         create_lab(SAMPLE_APPS["shop"], PYTHON, "leaking-error")
+        homes["field"] = tmp_path_factory.mktemp("field_home") / "home"
+        patch.setenv("PATCHLAB_HOME", str(homes["field"]))
+        create_lab(SAMPLE_APPS["shop"], PYTHON, "unprotected-field")
     return homes
 
 
@@ -392,3 +395,73 @@ def test_review_explains_leak(error_lab):
     result = review(give_up=True)
     assert result["function"] == "get_receipt" and "CWE-209" in result["owasp"]
     assert LEAK in result["planted"] and LEAK not in result["original"]
+
+
+# --- A user can set protected fields ---
+
+# The other PATCH routes still have an include, so this text is only in the planted route.
+OPEN = "changes.model_dump(exclude_unset=True)"
+CREDIT = "    credit: int | None = None\n"
+
+
+@pytest.fixture
+def field_lab(lab_homes, home):
+    return open_lab(lab_homes["field"], home)
+
+
+def edit_pages(folder, old, new):
+    edit(folder, old, new, file="app/routers/pages.py")
+
+
+def test_allowed_fields_pass(field_lab):
+    edit_pages(field_lab, OPEN, 'changes.model_dump(include={"city", "phone"}, exclude_unset=True)')
+    assert check()["verdict"] == "passed"
+
+
+def test_unprotected_field_is_not_fixed(field_lab):
+    result = check()
+    assert result["verdict"] == "not_fixed"
+    assert result["app_message"] == (
+        "The app works, but a user can still set a field that only staff should control."
+    )
+
+
+def test_blocking_one_field_is_not_fixed(field_lab):
+    edit_pages(field_lab, OPEN, 'changes.model_dump(exclude={"role"}, exclude_unset=True)')
+    assert check()["verdict"] == "not_fixed"
+
+
+def test_refusing_extra_fields_passes(field_lab):
+    edit_pages(field_lab, "    role: str | None = None\n" + CREDIT, (
+        '    model_config = {"extra": "forbid"}\n'
+    ))
+    assert check()["verdict"] == "passed"
+
+
+def test_saving_nothing_is_app_broken(field_lab, monkeypatch):
+    edit_pages(field_lab, OPEN, "changes.model_dump(include=set())")
+    assert check()["verdict"] == "app_broken"
+    # PatchLab must notice this by itself, even if the app's own tests do not.
+    monkeypatch.setattr(lab, "run_project_tests", lambda *_: lab.TestResult("passed", ""))
+    result = check()
+    assert result["verdict"] == "app_broken"
+    assert "no longer save an ordinary change" in result["app_message"]
+
+
+def test_hiding_the_fields_is_app_broken(field_lab):
+    edit_pages(field_lab, "    return own_page(PROFILES, user[\"name\"])\n", (
+        "    page = own_page(PROFILES, user[\"name\"])\n"
+        "    return {\"city\": page[\"city\"], \"phone\": page[\"phone\"]}\n"
+    ))
+    assert check()["verdict"] == "app_broken"
+
+
+def test_two_checks_agree(field_lab):
+    assert check()["verdict"] == check()["verdict"] == "not_fixed"
+
+
+def test_review_explains_allowed_fields(field_lab):
+    result = review(give_up=True)
+    assert result["function"] == "update_profile" and "CWE-915" in result["owasp"]
+    assert OPEN in result["planted"] and "include=" in result["original"]
+    assert "Listing the forbidden fields is weaker" in result["prevention"]

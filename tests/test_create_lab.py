@@ -229,7 +229,15 @@ def test_level_and_recipe():
     arguments = ["start", "--sample", "shop", "--python", PYTHON, "--recipe", "missing-owner-check"]
     assert command(*arguments, "--level", "easy")[1]["code"] == "bad_arguments"
     assert command(*arguments)[1]["level"] == "medium"
-    assert command("start", "--sample", "--level", "hard")[1]["code"] == "bad_arguments"
+    assert command("start", "--sample", "--level", "extreme")[1]["code"] == "bad_arguments"
+
+
+def test_hard_level(sample):
+    code, output = command("start", "--sample", "clinic", "--level", "hard", "--python", PYTHON)
+    assert code == 0 and output["level"] == "hard"
+    assert output["briefing"].startswith("A user's page shows a value")
+    code, output = command("start", "--project", sample, "--level", "hard", "--python", PYTHON)
+    assert code == 1 and output["code"] == "level_needs_sample"
 
 
 @pytest.mark.parametrize("recipe_id,report", [
@@ -271,16 +279,18 @@ def test_leaking_error_needs_sample(sample, home):
     assert files_in(home) == []
 
 
-@pytest.mark.parametrize("recipe_id", ["missing-owner-check", "raw-sql-query", "leaking-error"])
+@pytest.mark.parametrize("recipe_id", [
+    "missing-owner-check", "raw-sql-query", "leaking-error", "unprotected-field",
+])
 def test_requests_are_not_in_the_lab(recipe_id):
     state = create_lab(SAMPLE_APPS["shop"], PYTHON, recipe_id)
     folder = Path(state.folder)
-    for name in ("visitors.json", "lookups.json", "failures.json"):
+    for name in ("visitors.json", "lookups.json", "failures.json", "changes.json"):
         assert not list(folder.rglob(name))
     outputs = [command("hint")[1] for _ in range(3)] + [command("check")[1]]
     for text in map(json.dumps, outputs):
         for secret in (
             "visitors.json", "lookups", "failures", "/orders/", "/addresses/", "/find", "Baker",
-            "2019", "shop-data",
+            "2019", "shop-data", "changes.json", "/profile", "/subscription", "/seller", "987654",
         ):
             assert secret not in text
