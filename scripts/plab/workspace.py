@@ -1,5 +1,6 @@
 """Copy a project without its secrets, and check that the original stays unchanged."""
 
+import ast
 import hashlib
 import os
 import re
@@ -19,6 +20,7 @@ EXCLUDED_FILES = (
     "*.db", "*.sqlite", "*.sqlite3", "*.log",
 )
 KEPT_FILES = {".env.example"}
+TEST_FOLDERS = {"test", "tests"}
 MAX_FILE_SIZE = 5 * 1024 * 1024
 
 SCANNED_SUFFIXES = {".py", ".toml", ".ini", ".yaml", ".yml"}
@@ -54,6 +56,30 @@ def _walk(root: Path) -> Iterator[tuple[Path, list[Path]]]:
 
 def project_files(root: Path) -> list[Path]:
     return [file for _, files in _walk(root) for file in files]
+
+
+def is_test_file(path: Path) -> bool:
+    """Whether pytest collects this file by default."""
+    return path.suffix == ".py" and (
+        path.name.startswith("test_") or path.name.endswith("_test.py")
+    )
+
+
+def parse_project(root: Path) -> Iterator[tuple[str, ast.Module]]:
+    """Parse every UTF-8 Python file that is not a test. Skip files with syntax errors."""
+    for file in project_files(root):
+        path = file.relative_to(root)
+        if (
+            file.suffix != ".py" or file.name == "conftest.py" or is_test_file(file)
+            or TEST_FOLDERS.intersection(path.parts[:-1])
+        ):
+            continue
+        source = file.read_bytes()
+        try:
+            source.decode("utf-8")  # editing relies on UTF-8 byte offsets
+            yield path.as_posix(), ast.parse(source)
+        except (SyntaxError, ValueError):
+            continue
 
 
 def fingerprint(root: Path) -> str:

@@ -7,13 +7,12 @@ from pathlib import Path
 
 from plab.errors import LabError
 from plab.recipes.base import Candidate
-from plab.workspace import project_files
+from plab.workspace import parse_project
 
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 
 LOGIN_STATUSES = {401, 403}
 LOGIN_STATUS_NAMES = {"HTTP_401_UNAUTHORIZED", "HTTP_403_FORBIDDEN"}
-TEST_FOLDERS = {"test", "tests"}
 
 
 class MissingLoginCheck:
@@ -40,7 +39,7 @@ class MissingLoginCheck:
     )
 
     def find(self, root: Path) -> list[Candidate]:
-        trees = dict(_parse_project(root))
+        trees = dict(parse_project(root))
         logins = _login_functions(trees.values())
         candidates = []
         for file, tree in trees.items():
@@ -76,24 +75,6 @@ class _Dependency:
     parameter: str | None
     siblings: list[tuple[ast.AST, ast.AST]]  # first and last node of each item
     index: int
-
-
-def _parse_project(root: Path) -> Iterator[tuple[str, ast.Module]]:
-    for file in project_files(root):
-        path = file.relative_to(root)
-        is_test = (
-            TEST_FOLDERS.intersection(path.parts[:-1])
-            or file.name.startswith("test_") or file.name.endswith("_test.py")
-            or file.name == "conftest.py"
-        )
-        if file.suffix != ".py" or is_test:
-            continue
-        source = file.read_bytes()
-        try:
-            source.decode("utf-8")  # planting relies on UTF-8 byte offsets
-            yield path.as_posix(), ast.parse(source)
-        except (SyntaxError, ValueError):
-            continue
 
 
 def _functions(tree: ast.Module) -> Iterator[FunctionNode]:
