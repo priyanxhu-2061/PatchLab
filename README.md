@@ -44,7 +44,7 @@ The first lab with a sample app asks before it downloads FastAPI, httpx and pyte
 
 | Command | What it does |
 | --- | --- |
-| `/patchlab:start [shop, clinic, school or folder] [easy or medium]` | Creates a lab and shows the briefing. Without a name, it picks a sample app. Without a level, the lab is easy |
+| `/patchlab:start [shop, clinic, school or folder] [easy, medium or hard]` | Creates a lab and shows the briefing. Without a name, it picks a sample app. Without a level, the lab is easy |
 | `/patchlab:hint` | Gives one hint at a time: the area, then the file, then the idea |
 | `/patchlab:check` | Says whether the hole is closed and the app still works |
 | `/patchlab:review` | Explains the bug, your fix and how to prevent it. Before you pass, it asks whether you want to give up |
@@ -67,10 +67,10 @@ The first lab with a sample app asks before it downloads FastAPI, httpx and pyte
 | Easy | An error message reveals internal details (A10:2025, CWE-209) | An error message told them how the app works inside | Sample apps |
 | Medium | An owner check is missing (A01:2025, CWE-639) | A user opened a record that belongs to someone else | Sample apps |
 | Medium | A database query is built from raw text (A05:2025, CWE-89) | Odd punctuation in a search returned a record that does not match | Sample apps |
-| Hard | A user can set a field such as `role` | | Planned |
+| Hard | A user can set protected fields such as `role` (A08:2025, CWE-915) | A user's page shows a value that only staff should set | Sample apps |
 | Hard | An expired login token is still accepted | | Planned |
 
-For a medium lab, run `/patchlab:start shop medium`. PatchLab chooses one of the two bugs at that level.
+To choose a level, run `/patchlab:start shop medium`. If a level has two bugs, PatchLab chooses one.
 Most bugs work only in the sample apps, because PatchLab must know their users and records, and how to
 make a route fail. Labs in your own project always use the missing login check.
 
@@ -82,7 +82,7 @@ make a route fail. Labs in your own project always use the missing login check.
 | `clinic` | A parameter with `Depends(...)` and `OAuth2PasswordBearer` |
 | `school` | A parameter with `Annotated[..., Depends(...)]` |
 
-Each app has four places for the missing login check and three for each other bug, so there are 39
+Each app has four places for the missing login check and three for each other bug, so there are 48
 different labs. The search routes use a small SQLite database that exists only in memory.
 
 ## Use your own project
@@ -147,6 +147,8 @@ Scan only code that you own or have permission to check.
      names still work, including one with an apostrophe.
    - Leaking error: it makes the route fail, and looks for words in the answer that must stay inside
      the app, such as a table name. It keeps only whether it found one, not the text of the answer.
+   - Protected fields: it saves an ordinary change, then sends fields that only staff should set, and
+     reads the page again after each. The changes exist only in memory and are gone after the check.
 
 6. It plants the bug again in the first route that passes, and saves the answer in a separate folder.
 7. It takes the fingerprint again. If your project changed, it deletes the lab and tells you.
@@ -170,7 +172,8 @@ network access, so use only projects you trust.
 
 ## Limits
 
-- There are four bug types, and labs use GET routes in FastAPI projects only.
+- There are five bug types, for FastAPI projects only. The bugs are in GET routes, or in PATCH routes
+  for the protected fields.
 - PatchLab refuses a project that contains a full remote database address, such as
   `postgresql://user@db.example.com/app`. It does not notice a host stored on its own, such as
   `DB_HOST = "db.example.com"`. Do not use a project whose code or tests can reach a live database.
@@ -186,6 +189,8 @@ network access, so use only projects you trust.
   empty result counts as not fixed.
 - In leaking error labs, `check` looks for a fixed list of words. A message that describes the inside
   of the app in other words would pass.
+- In protected field labs, a fix that lists the forbidden fields passes if the list is complete.
+  `review` explains why a list of allowed fields is safer.
 - In raw SQL labs, `check` tries two attacks. A filter written to stop exactly these two would pass.
 - `/patchlab:scan` looks only for missing login checks, not for the other bugs.
 - When you use Claude in a lab, it may read the project's code. Do not use confidential projects.
@@ -265,7 +270,7 @@ python scripts/patchlab.py start --sample shop --setup
 
 | Command | Options |
 | --- | --- |
-| `start` | `--sample [NAME]` or `--project PATH`; `--setup`, `--python PATH`, `--level easy` or `medium`, `--recipe ID` |
+| `start` | `--sample [NAME]` or `--project PATH`; `--setup`, `--python PATH`, `--level easy`, `medium` or `hard`, `--recipe ID` |
 | `hint`, `check` | `--lab ID` |
 | `review` | `--lab ID`, `--give-up` |
 | `scan` | `--project PATH` |
@@ -281,12 +286,13 @@ it to `RECIPES` in `recipes/__init__.py`. A recipe has:
 - the messages that `check` shows, and the level, OWASP category, briefing, three hints, lesson and
   prevention
 
-A recipe that needs known users or records reads them from `visitors.json`, `lookups.json` or
-`failures.json` in `sample_apps/`. These files are never copied into a lab.
+A recipe that needs known users or records reads them from a file in
+`sample_apps/`, such as `visitors.json`. These files are never copied into a lab.
 
 More detail: [design](DESIGN.md), [first plan](PLAN.md),
 [owner check plan](docs/plans/2-record-owner.md), [raw SQL plan](docs/plans/3-raw-sql.md),
 [leaking error plan](docs/plans/4-leaking-errors.md),
+[protected field plan](docs/plans/5-protected-fields.md),
 [trial results](TRIAL.md),
 [student test](docs/student-test/README.md).
 

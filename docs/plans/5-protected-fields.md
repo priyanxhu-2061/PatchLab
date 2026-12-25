@@ -104,13 +104,13 @@ Each model has the allowed and the protected fields. A comment on the model says
 }
 ```
 
-- [ ] **Step 1:** Write failing tests, run for each app:
+- [x] **Step 1:** Write failing tests, run for each app:
   - `test_changes_match_the_app`: for each of the 3 entries, PATCH without the headers gives 401. PATCH with `change` gives 200, and the page then contains `saved`. After `attack`, the page contains nothing from `stolen`. Before any change, it contains nothing from `saved` or `stolen`.
   - `test_attack_covers_every_protected_field`: each `attack` has two fields that `change` does not have.
   - `test_change_routes_fit_no_older_recipe`: the older recipes still find 4, 3, 3 and 3 candidates.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Add the pages and `changes.json`. In each app's own tests, check that a change is saved and that the page shows the protected fields. Do not test an attack there: that test would catch the bug, so the route could not be used for a lab.
-- [ ] **Step 4:** Run all tests. Expected: pass, including the clean scan. Commit: `add pages that users can change to the sample apps`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Add the pages and `changes.json`. In each app's own tests, check that a change is saved and that the page shows the protected fields. Do not test an attack there: that test would catch the bug, so the route could not be used for a lab.
+- [x] **Step 4:** Run all tests. Expected: pass, including the clean scan. Commit: `add pages that users can change to the sample apps`.
 
 ---
 
@@ -143,10 +143,10 @@ class Reply:
 - Visits run in order in one process, so a later visit sees what an earlier one changed.
 - `get_route(function, method="get")` finds the route decorator for any method.
 
-- [ ] **Step 1:** Write failing tests: `test_visit_with_method_and_body`, `test_later_visit_sees_earlier_change`, `test_each_probe_starts_fresh`, and `test_get_route_for_patch`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement, and rename the fields in the leaking-error recipe and its tests.
-- [ ] **Step 4:** Run all tests. Expected: pass. Commit: `let visits change data`.
+- [x] **Step 1:** Write failing tests: `test_visit_with_method_and_body`, `test_later_visit_sees_earlier_change`, `test_each_probe_starts_fresh`, and `test_get_route_for_patch`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement, and rename the fields in the leaking-error recipe and its tests.
+- [x] **Step 4:** Run all tests. Expected: pass. Commit: `let visits change data`.
 
 ---
 
@@ -189,7 +189,7 @@ As before, the recipe joins `RECIPES` in the next task.
 
 Visit 4 may have any status, because refusing the whole request is a good fix.
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
 
 | Test name | Input | Expected |
 | --- | --- | --- |
@@ -199,9 +199,9 @@ Visit 4 may have any status, because refusing the whole request is a good fix.
 | `test_skips_other_routes` | no `include`, an `include` that is a variable, two `model_dump` calls, GET, POST | no candidate |
 | `test_rules` | every row under "Facts already checked", a removed login, and all zeros | as described there |
 
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement with `ast` and `byte_range`. The login recipe already removes one item from a comma-separated list. Move that helper to `workspace.py` and use it in both.
-- [ ] **Step 4:** Run the tests. Expected: all pass. Commit: `add unprotected field recipe`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement with `ast` and `byte_range`. The login recipe already removes one item from a comma-separated list. Move that helper to `workspace.py` and use it in both.
+- [x] **Step 4:** Run the tests. Expected: all pass. Commit: `add unprotected field recipe`.
 
 ---
 
@@ -211,14 +211,14 @@ Visit 4 may have any status, because refusing the whole request is a good fix.
 - Modify: `scripts/plab/recipes/__init__.py`, `scripts/plab/lab.py`, `skills/start/SKILL.md`
 - Test: `tests/test_create_lab.py`, `tests/test_check.py`, `tests/test_sample_apps.py`, `tests/test_skills.py`
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - `test_every_route_makes_a_valid_lab`: now 16 candidates per app, all valid.
   - `test_hard_level`: `--level hard` works for a sample app, and gives `level_needs_sample` for a project. The old test that expects `bad_arguments` for `hard` now uses an invented level.
   - `test_requests_are_not_in_the_lab`, also for `changes.json` and its paths.
   - For a hard lab: `test_allowed_fields_pass`, `test_unprotected_field_is_not_fixed`, `test_blocking_one_field_is_not_fixed`, `test_refusing_extra_fields_passes`, `test_saving_nothing_is_app_broken`, `test_hiding_the_fields_is_app_broken`, `test_two_checks_agree`, `test_review_explains_allowed_fields`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement. In the start skill, accept `hard` and change `argument-hint` to `"[shop, clinic, school or project folder] [easy, medium or hard]"`.
-- [ ] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add hard labs`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement. In the start skill, accept `hard` and change `argument-hint` to `"[shop, clinic, school or project folder] [easy, medium or hard]"`.
+- [x] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add hard labs`.
 
 ---
 
@@ -227,9 +227,9 @@ Visit 4 may have any status, because refusing the whole request is a good fix.
 **Files:**
 - Modify: `.claude-plugin/plugin.json`, `README.md`, `DESIGN.md`
 
-- [ ] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one hard lab: start, three hints, a fix that blocks one field, a fix that saves nothing, a correct fix, review.
-- [ ] **Step 2:** Update the README: the bug table, 48 labs instead of 39, the level `hard`, how this bug is tested, and the limits below. The README says that labs use GET routes only, which is no longer true. Search the whole README for old counts and "Planned". Update `DESIGN.md`. Set the version to `0.5.0`.
-- [ ] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.5.0`.
+- [x] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one hard lab: start, three hints, a fix that blocks one field, a fix that saves nothing, a correct fix, review.
+- [x] **Step 2:** Update the README: the bug table, 48 labs instead of 39, the level `hard`, how this bug is tested, and the limits below. The README says that labs use GET routes only, which is no longer true. Search the whole README for old counts and "Planned". Update `DESIGN.md`. Set the version to `0.5.0`.
+- [x] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.5.0`.
 
 ## Known limits of this plan
 
