@@ -10,7 +10,9 @@ defensive practice.
 
 ## Install
 
-You need Claude Code and Python 3.10 or newer, available as the command `python`. In Claude Code:
+You need Claude Code and Python 3.10 or newer, available as the command `python`. If you have only
+`python3`, which is common on a Mac, create and activate a virtual environment, then start `claude` from
+the same terminal. In Claude Code:
 
 ```text
 /plugin marketplace add priyanxhu-2061/PatchLab
@@ -277,7 +279,8 @@ A recipe that needs known users or records reads them from `visitors.json` or `l
 
 More detail: [design](DESIGN.md), [first plan](PLAN.md),
 [owner check plan](docs/plans/2-record-owner.md), [raw SQL plan](docs/plans/3-raw-sql.md),
-[trial results](TRIAL.md).
+[trial results](TRIAL.md),
+[student test](docs/student-test/README.md).
 
 ## License
 
