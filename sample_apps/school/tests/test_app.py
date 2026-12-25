@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 from app.main import app
+from app.sessions import make_token
 
 client = TestClient(app)
 TEACHER = {"X-Token": "teacher-token"}
@@ -76,3 +77,15 @@ def test_user_changes_own_pages():
         page = client.get(path, headers=STUDENT).json()
         assert change.items() <= page.items()
         assert staff_fields <= page.keys()
+
+
+def test_device_logins():
+    for path, header, kind in [
+        ("/web/news", "X-Web-Session", "web"),
+        ("/parents/letter", "X-Parent-Link", "parent"),
+        ("/exam-room/rules", "X-Exam-Pass", "exam"),
+    ]:
+        token = make_token("Sunil", kind, seconds=600)
+        assert client.get(path, headers={header: token}).json()["for"] == "Sunil"
+        assert client.get(path, headers={header: token + "0"}).status_code == 401
+        assert client.get(path).status_code == 401

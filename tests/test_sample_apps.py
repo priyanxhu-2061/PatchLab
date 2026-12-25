@@ -1,5 +1,9 @@
+import base64
+import hashlib
+import hmac
 import json
 import subprocess
+import time
 
 import pytest
 from conftest import PYTHON
@@ -174,3 +178,46 @@ def test_change_routes_fit_no_older_recipe(name):
     assert (SAMPLE_APPS[name] / "app/routers/pages.py").is_file()
     older = ("missing-login-check", "missing-owner-check", "raw-sql-query", "leaking-error")
     assert [len(RECIPES[recipe].find(SAMPLE_APPS[name])) for recipe in older] == [4, 3, 3, 3]
+
+
+def signed(key, seconds, **data):
+    data["expires"] = time.time() + seconds
+    text = base64.urlsafe_b64encode(json.dumps(data).encode()).decode()
+    return f"{text}.{hmac.new(key.encode(), text.encode(), hashlib.sha256).hexdigest()}"
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_sessions_match_the_app(name, scratch):
+    app = json.loads((SAMPLE_APPS[name].parent / "sessions.json").read_text())[name]
+    assert len(app["logins"]) == 3
+    requests = []
+    for login in app["logins"].values():
+        who = {"name": login["name"], "kind": login["kind"]}
+        tokens = [
+            signed(app["key"], 600, **who), signed(app["key"], -600, **who),
+            signed("wrong", 600, **who), signed(app["key"], 600, name=login["name"], kind="other"),
+            "", "x", "é.é",
+        ]
+        requests.append([login["path"], login["header"], tokens])
+    code = (
+        "import json, sys\nfrom fastapi.testclient import TestClient\nfrom app.main import app\n"
+        "c = TestClient(app)\n"
+        "print(json.dumps([[c.get(p, headers={h: t.encode()}).status_code for t in tokens]"
+        " + [c.get(p).status_code] for p, h, tokens in json.loads(sys.argv[1])]))\n"
+    )
+    process = subprocess.run(
+        [str(PYTHON), "-W", "ignore", "-c", code, json.dumps(requests)],
+        cwd=SAMPLE_APPS[name], env=safe_env(SAMPLE_APPS[name], scratch),
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(process.stdout) == [[200] + [401] * 7] * 3
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_session_routes_fit_no_older_recipe(name):
+    assert (SAMPLE_APPS[name] / "app/sessions.py").is_file()
+    older = (
+        "missing-login-check", "missing-owner-check", "raw-sql-query", "leaking-error",
+        "unprotected-field",
+    )
+    assert [len(RECIPES[recipe].find(SAMPLE_APPS[name])) for recipe in older] == [4, 3, 3, 3, 3]

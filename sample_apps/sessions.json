@@ -1,0 +1,71 @@
+{
+  "shop": {
+    "key": "demo-key-for-the-sample-shop-app",
+    "logins": {
+      "browser_user": {
+        "kind": "browser",
+        "name": "alice",
+        "header": "X-Session",
+        "path": "/basket"
+      },
+      "phone_user": {
+        "kind": "phone",
+        "name": "alice",
+        "header": "X-Phone-Token",
+        "path": "/phone/home"
+      },
+      "courier_user": {
+        "kind": "courier",
+        "name": "alice",
+        "header": "X-Courier-Token",
+        "path": "/courier/stops"
+      }
+    }
+  },
+  "clinic": {
+    "key": "demo-key-for-the-sample-clinic-app",
+    "logins": {
+      "desk_user": {
+        "kind": "desk",
+        "name": "Dev",
+        "header": "X-Desk-Session",
+        "path": "/desk/today"
+      },
+      "tablet_user": {
+        "kind": "tablet",
+        "name": "Dev",
+        "header": "X-Tablet-Token",
+        "path": "/tablet/rounds"
+      },
+      "visiting_user": {
+        "kind": "visitor",
+        "name": "Dev",
+        "header": "X-Visitor-Pass",
+        "path": "/visiting/notice"
+      }
+    }
+  },
+  "school": {
+    "key": "demo-key-for-the-sample-school-app",
+    "logins": {
+      "web_user": {
+        "kind": "web",
+        "name": "Sunil",
+        "header": "X-Web-Session",
+        "path": "/web/news"
+      },
+      "parent_user": {
+        "kind": "parent",
+        "name": "Sunil",
+        "header": "X-Parent-Link",
+        "path": "/parents/letter"
+      },
+      "exam_user": {
+        "kind": "exam",
+        "name": "Sunil",
+        "header": "X-Exam-Pass",
+        "path": "/exam-room/rules"
+      }
+    }
+  }
+}

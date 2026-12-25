@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 from app.main import app
+from app.sessions import make_token
 
 client = TestClient(app)
 ALICE = {"Authorization": "Bearer alice-token"}
@@ -82,3 +83,15 @@ def test_user_changes_own_pages():
         page = client.get(path, headers=ALICE).json()
         assert change.items() <= page.items()
         assert staff_fields <= page.keys()
+
+
+def test_device_logins():
+    for path, header, kind in [
+        ("/basket", "X-Session", "browser"),
+        ("/phone/home", "X-Phone-Token", "phone"),
+        ("/courier/stops", "X-Courier-Token", "courier"),
+    ]:
+        token = make_token("alice", kind, seconds=600)
+        assert client.get(path, headers={header: token}).json()["for"] == "alice"
+        assert client.get(path, headers={header: token + "0"}).status_code == 401
+        assert client.get(path).status_code == 401
