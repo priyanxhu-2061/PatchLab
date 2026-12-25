@@ -213,7 +213,7 @@ Visit 4 may have any status, because refusing the whole request is a good fix.
 
 - [ ] **Step 1:** Write failing tests:
   - `test_every_route_makes_a_valid_lab`: now 16 candidates per app, all valid.
-  - `test_hard_level`: `--level hard` works for a sample app, and gives `level_needs_sample` for a project. The two old tests that expect `bad_arguments` for `hard` now use an invented level.
+  - `test_hard_level`: `--level hard` works for a sample app, and gives `level_needs_sample` for a project. The old test that expects `bad_arguments` for `hard` now uses an invented level.
   - `test_requests_are_not_in_the_lab`, also for `changes.json` and its paths.
   - For a hard lab: `test_allowed_fields_pass`, `test_unprotected_field_is_not_fixed`, `test_blocking_one_field_is_not_fixed`, `test_refusing_extra_fields_passes`, `test_saving_nothing_is_app_broken`, `test_hiding_the_fields_is_app_broken`, `test_two_checks_agree`, `test_review_explains_allowed_fields`.
 - [ ] **Step 2:** Run them. Expected: fail.
