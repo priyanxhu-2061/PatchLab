@@ -32,7 +32,7 @@ PatchLab fails if it changes the real project, gives away the answer, or marks a
 
 Claude Code puts the plugin name before each command, so `/lab start` becomes `/patchlab:start`.
 
-1. **`/patchlab:start`** copies a sample app, plants a bug and shows a short briefing. You can name the app, or give the folder of your own project. Choosing easy, medium or hard comes with the later bug types.
+1. **`/patchlab:start`** copies a sample app, plants a bug and shows a short briefing. You can name the app, or give the folder of your own project. You can also choose easy or medium. Without a level, the lab is easy. Hard comes with the later bug types.
 2. **You investigate** the copy and edit the code yourself.
 3. **`/patchlab:hint`** gives one hint at a time: first the area, then the file, then the idea behind the bug. It never shows the fix.
 4. **`/patchlab:check`** runs the tests and says whether the hole is closed and the app still works.
@@ -66,8 +66,8 @@ Each lab removes or weakens a protection that already exists in the code. PatchL
 | Level | Bug | What the student learns |
 | --- | --- | --- |
 | Easy | Error messages reveal internal details | Safe error handling |
-| Easy | A login check is missing on one route | Authentication on every route |
-| Medium | A user can open another user’s record | Ownership checks |
+| Easy | A login check is missing on one route (0.1.0) | Authentication on every route |
+| Medium | A user can open another user’s record (0.2.0) | Ownership checks |
 | Medium | A database query is built from raw text | Parameterized queries |
 | Hard | A user can set a field such as `role` | Allowlisting input fields |
 | Hard | An expired login token is still accepted | Token validation |
@@ -117,12 +117,13 @@ A lab is valid only when its security test passes on the original code, fails af
 1. Build the sample app and one easy lab.
 2. Try that lab on three real FastAPI projects. Done: 0 of 3 fit, so sample apps come first.
 3. Add the clinic and school apps.
-4. Finish the commands and release 0.1.0 with one bug, then add the other five.
+4. Finish the commands and release 0.1.0 with one bug, then add the other five. Done so far: 0.2.0 adds the missing owner check.
 5. Test with students, fix problems and submit it to the plugin directory.
 
 ## Known limits
 
-- Version 0.1.0 has one bug type, and its labs use GET routes in FastAPI projects.
+- Version 0.2.0 has two bug types, and its labs use GET routes in FastAPI projects.
+- Medium labs use only the sample apps, because PatchLab cannot know two real users and their records in someone’s own project.
 - A project needs a working Python environment. The sample apps do not need one of yours, because PatchLab sets it up once.
 - The sample apps are public, so a student could compare a lab with the original. Harmless edits make this harder, not impossible.
 - Tests can misjudge an unusual fix. Projects without their own tests get “needs review” instead of an automatic pass.

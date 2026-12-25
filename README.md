@@ -42,7 +42,7 @@ The first lab with a sample app asks before it downloads FastAPI, httpx and pyte
 
 | Command | What it does |
 | --- | --- |
-| `/patchlab:start [shop, clinic, school or folder]` | Creates a lab and shows the briefing. Without a name, it picks a sample app |
+| `/patchlab:start [shop, clinic, school or folder] [easy or medium]` | Creates a lab and shows the briefing. Without a name, it picks a sample app. Without a level, the lab is easy |
 | `/patchlab:hint` | Gives one hint at a time: the area, then the file, then the idea |
 | `/patchlab:check` | Says whether the hole is closed and the app still works |
 | `/patchlab:review` | Explains the bug, your fix and how to prevent it. Before you pass, it asks whether you want to give up |
@@ -55,7 +55,18 @@ The first lab with a sample app asks before it downloads FastAPI, httpx and pyte
 | `passed` | The hole is closed and the app's own tests pass |
 | `needs_review` | The hole is closed, but the project has no tests to prove that the app still works |
 | `not_fixed` | The app works, but the hole is still open |
-| `app_broken` | The app does not start, a route is gone, or its tests fail |
+| `app_broken` | The app does not start, a route is gone, its tests fail, or a user can no longer open their own record |
+
+## Bugs
+
+| Level | Bug | What a tester reports | Works in |
+| --- | --- | --- | --- |
+| Easy | Missing login check | Someone read private information without logging in | Sample apps and your own project |
+| Medium | Missing owner check | A user opened a record that belongs to someone else | Sample apps |
+
+For a medium lab, run `/patchlab:start shop medium`. PatchLab proves this bug by logging in as one
+user and asking for another user's record. It cannot know two real users in your own project, so
+medium labs use only the sample apps.
 
 ## Sample apps
 
@@ -65,7 +76,7 @@ The first lab with a sample app asks before it downloads FastAPI, httpx and pyte
 | `clinic` | A parameter with `Depends(...)` and `OAuth2PasswordBearer` |
 | `school` | A parameter with `Annotated[..., Depends(...)]` |
 
-Each app has four places where the bug can appear, so there are 12 different labs.
+Each app has four places for the easy bug and three for the medium one, so there are 21 different labs.
 
 ## Use your own project
 
@@ -114,11 +125,14 @@ Scan only code that you own or have permission to check.
 4. It renames some local variables, so that comparing files does not point straight at the bug.
 5. For each route, it checks the copy at three points:
 
-| Copy | Route without a valid login | Project's own tests |
+| Copy | Visitor who should be refused | Project's own tests |
 | --- | --- | --- |
-| Clean | Refused with 401 or 403 | Pass, or there are none |
-| With the bug | Open | Same result as the clean copy |
+| Clean | Refused | Pass, or there are none |
+| With the bug | Let in | Same result as the clean copy |
 | Restored | Refused again | Same result as the clean copy |
+
+   For the easy bug, this visitor has no valid login. For the medium bug, they are logged in as a
+   different user, and PatchLab also checks that the owner can still open the record.
 
 6. It plants the bug again in the first route that passes, and saves the answer in a separate folder.
 7. It takes the fingerprint again. If your project changed, it deletes the lab and tells you.
@@ -162,8 +176,11 @@ network access, so use only projects you trust.
   custom operation IDs.
 - A determined student can find the answer. It is an ordinary file on your computer, the hook only
   prevents accidents, and the original sample apps are public.
-- `check` relies on the project's own tests to notice a fix that locks out real users. If your
-  project does not test the route with a logged-in user, `passed` can be wrong.
+- In easy labs, `check` relies on the project's own tests to notice a fix that locks out real users.
+  If your project does not test the route with a logged-in user, `passed` can be wrong.
+- In medium labs, a fix must answer another user with 403 or 404. A fix that answers 200 with an
+  empty result counts as not fixed.
+- `/patchlab:scan` looks only for missing login checks, not for missing owner checks.
 - When you use Claude in a lab, it may read the project's code. Do not use confidential projects.
 - Fixing the planted bug does not prove that your real project is secure.
 - PatchLab is tested on Linux and Windows. It is written for macOS too, but not tested there.
@@ -182,6 +199,7 @@ network access, so use only projects you trust.
 | `project_tests_fail` | The project's tests fail before planting | Fix the tests first |
 | `no_matching_code` | No route has a login check in a supported form | Use a sample app |
 | `no_valid_lab` | Matching routes were found, but none made a fair lab | Use a sample app |
+| `level_needs_sample` | Medium labs need two known users | Use a sample app, or the level easy |
 | `lab_not_finished` | The lab has no passing check yet | Run `check`, or give up |
 | `no_login_checks` | The scan found no login check at all | Check whether the app should have a login |
 | `original_unprotected` | **A real problem:** a route in your project seems to need a login but is open | Check the route named in the message |
@@ -240,7 +258,7 @@ python scripts/patchlab.py start --sample shop --setup
 
 | Command | Options |
 | --- | --- |
-| `start` | `--sample [NAME]` or `--project PATH`; `--setup`, `--python PATH`, `--recipe ID` |
+| `start` | `--sample [NAME]` or `--project PATH`; `--setup`, `--python PATH`, `--level easy` or `medium`, `--recipe ID` |
 | `hint`, `check` | `--lab ID` |
 | `review` | `--lab ID`, `--give-up` |
 | `scan` | `--project PATH` |
@@ -251,12 +269,15 @@ it to `RECIPES` in `recipes/__init__.py`. A recipe has:
 
 - `find`, which lists the places where the bug fits
 - `plant`, which returns the changed source and leaves every other byte alone
+- `visits`, which lists the requests that test the route
+- `is_safe`, `is_open` and `still_works`, which judge the answers to those requests
 - the level, OWASP category, briefing, three hints, lesson and prevention
 
-Lab verification currently tests for a missing login, so other kinds of bugs also need their own
-check in `lab.py`.
+A recipe that needs known users reads them from `sample_apps/visitors.json`, which is never copied
+into a lab.
 
-More detail: [design](DESIGN.md), [implementation plan](PLAN.md), [trial results](TRIAL.md).
+More detail: [design](DESIGN.md), [first plan](PLAN.md),
+[medium labs plan](docs/plans/2-record-owner.md), [trial results](TRIAL.md).
 
 ## License
 

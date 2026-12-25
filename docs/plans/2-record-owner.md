@@ -82,12 +82,12 @@ Every new route answers 404 for a missing record and for someone else's record. 
 }
 ```
 
-- [ ] **Step 1:** Write failing tests, run for each app:
+- [x] **Step 1:** Write failing tests, run for each app:
   - `test_visitors_match_the_app`: for each of the 3 entries, `own` with `headers` gives 200, `other` with `headers` gives 404, and `other` without headers gives 401.
   - `test_owner_routes_are_not_login_candidates`: the login recipe still finds exactly 4 candidates.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Add the routes, the data and `visitors.json`. Add one test per route to the app's own tests, in which the owner reads their record. Do not test there that other users are refused, because such a route cannot be used for a lab.
-- [ ] **Step 4:** Run all tests. Expected: pass, including `test_clean_sample_apps` for the scan. Commit: `add records with owners to the sample apps`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Add the routes, the data and `visitors.json`. Add one test per route to the app's own tests, in which the owner reads their record. Do not test there that other users are refused, because such a route cannot be used for a lab.
+- [x] **Step 4:** Run all tests. Expected: pass, including `test_clean_sample_apps` for the scan. Commit: `add records with owners to the sample apps`.
 
 ---
 
@@ -128,13 +128,13 @@ class Recipe(Protocol):  # in addition to the current members
 | `still_works` | always true, because the app's own tests cover this |
 | `open_message`, `real_problem` | the current texts from `lab.py` |
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - `test_login_rules`: `(401, 403)` is safe; `(401, 200)` is open and not safe; `(0, 0)` and `(500, 500)` are neither.
   - `test_visits_with_their_own_url`: `probe` with `Visit({}, "/items/7/x")` calls that address.
   - `test_state_from_first_release_is_readable`: a state file without `sample` loads, and `check` gives `not_fixed`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement. Change existing tests only where they use `result.protected` or call `probe` directly.
-- [ ] **Step 4:** Run all tests. Expected: pass. Commit: `let recipes define their own checks`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement. Change existing tests only where they use `result.protected` or call `probe` directly.
+- [x] **Step 4:** Run all tests. Expected: pass. Commit: `let recipes define their own checks`.
 
 ---
 
@@ -171,7 +171,7 @@ The comparison must be a single `!=` with the login parameter on exactly one sid
 
 `visits` reads `visitors.json` by app and `candidate.function`. It returns an empty tuple when there is no entry.
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
 
 | Test name | Input | Expected |
 | --- | --- | --- |
@@ -185,9 +185,9 @@ The comparison must be a single `!=` with the login parameter on exactly one sid
 | `test_only_get_routes` | the same check in a DELETE route | no candidate |
 | `test_owner_rules` | `(401, 200, 404)`; `(401, 200, 200)`; `(401, 404, 404)`; `(200, 200, 404)` | safe and works; open; does not work; open |
 
-- [ ] **Step 2:** Run them. Expected: fail. For the role check, note that `"admin"` is a constant: the other side must not be one.
-- [ ] **Step 3:** Implement with `ast` and byte offsets, as in the login recipe.
-- [ ] **Step 4:** Run the tests. Expected: all pass. Commit: `add missing owner check recipe`.
+- [x] **Step 2:** Run them. Expected: fail. For the role check, note that `"admin"` is a constant: the other side must not be one.
+- [x] **Step 3:** Implement with `ast` and byte offsets, as in the login recipe.
+- [x] **Step 4:** Run the tests. Expected: all pass. Commit: `add missing owner check recipe`.
 
 ---
 
@@ -202,15 +202,15 @@ The comparison must be a single `!=` with the login parameter on exactly one sid
 - `trial` tests every recipe. For the user's own projects it skips medium recipes.
 - New code: `level_needs_sample`, for a medium lab with `--project`.
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - `test_default_level_is_easy` and `test_medium_level`: `start --sample shop --level medium` returns `"level": "medium"` and the new briefing.
   - `test_medium_needs_sample`: with `--project`, returns `level_needs_sample` and creates no lab.
   - `test_every_route_makes_a_valid_lab`: now 7 candidates per app, all valid.
   - `test_visitors_are_not_in_the_lab`: no file in the lab, and no output of `start`, `hint` or `check`, contains `visitors.json` or a test address.
   - For a medium lab: `test_owner_fix_passes` with 404, and again with 403; `test_unchanged_owner_lab_is_not_fixed`; `test_locking_out_the_owner_is_app_broken`; `test_removed_login_is_not_fixed`; `test_review_explains_owner_check`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement. In `_grade`, a false `still_works` gives `app_broken` with the message `The app starts, but a user can no longer open their own record.` In the start skill, accept `easy` or `medium` next to the app name, and change `argument-hint` to `"[shop, clinic, school or project folder] [easy or medium]"`.
-- [ ] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add medium labs`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement. In `_grade`, a false `still_works` gives `app_broken` with the message `The app starts, but a user can no longer open their own record.` In the start skill, accept `easy` or `medium` next to the app name, and change `argument-hint` to `"[shop, clinic, school or project folder] [easy or medium]"`.
+- [x] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add medium labs`.
 
 ---
 
@@ -219,9 +219,9 @@ The comparison must be a single `!=` with the login parameter on exactly one sid
 **Files:**
 - Modify: `.claude-plugin/plugin.json`, `README.md`, `DESIGN.md`
 
-- [ ] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one medium lab: start, all three hints, a wrong fix, a fix that locks out the owner, a correct fix, review.
-- [ ] **Step 2:** Update the README: the bug table, 21 labs instead of 12, `--level`, `level_needs_sample`, and the limit that medium labs use sample apps only. Update the bug catalogue and Known limits in `DESIGN.md` the same way. Set the version to `0.2.0`.
-- [ ] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.2.0`.
+- [x] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one medium lab: start, all three hints, a wrong fix, a fix that locks out the owner, a correct fix, review.
+- [x] **Step 2:** Update the README: the bug table, 21 labs instead of 12, `--level`, `level_needs_sample`, and the limit that medium labs use sample apps only. Update the bug catalogue and Known limits in `DESIGN.md` the same way. Set the version to `0.2.0`.
+- [x] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.2.0`.
 
 ## Known limits of this plan
 
