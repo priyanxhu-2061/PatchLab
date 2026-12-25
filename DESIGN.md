@@ -46,6 +46,8 @@ Your job: find the cause and fix it without breaking the app.
 Folder: ~/.patchlab/labs/lab-3
 ```
 
+**Scan your own code:** `/patchlab:scan` is separate from the labs. It reads a FastAPI project you own or may check, and lists routes that may be missing a login check. It never runs or changes the project, and you decide whether to fix anything.
+
 ## Approaches
 
 The recommended build is **B: skills and a local script with fixed bug recipes**. It keeps the answer out of the student’s chat and needs no server.
@@ -73,7 +75,7 @@ Each lab removes or weakens a protection that already exists in the code. PatchL
 
 | Part | Job |
 | --- | --- |
-| Four skills | Run start, hint, check and review |
+| Five skills | Run start, hint, check, review and scan |
 | Answer guard | A hook that stops Claude from opening answer files |
 | Python script | Copies the project, plants the bug, adds harmless edits, saves lab state and runs tests |
 | Bug catalogue | One recipe file per bug: how to find a match, plant it, give hints and explain it |
@@ -117,10 +119,10 @@ A lab is valid only when its security test passes on the original code, fails af
 
 ## Known limits
 
-- Version 0.1.0 has one bug type and supports GET routes in FastAPI projects.
+- Version 0.1.0 has one bug type, and its labs use GET routes in FastAPI projects.
 - A project needs a working Python environment. The sample app is the fallback.
 - Tests can misjudge an unusual fix. Projects without their own tests get “needs review” instead of an automatic pass.
 - Claude may read some project code, so confidential projects should not be used.
-- Fixing the planted bug does not prove that the real project is secure.
+- Fixing the planted bug does not prove that the real project is secure. The scan finds only possible missing login checks, so an empty result does not prove it either.
 
 SOC Simulator, with fake incidents and generated logs, is a candidate for version 2.

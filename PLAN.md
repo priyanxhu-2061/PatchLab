@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (recommended) or superpowers:subagent-driven-development to implement this plan task-by-task. If Superpowers is not installed, do the tasks in order and tick each box. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build PatchLab 0.1.0, a Claude Code plugin that plants one missing-login-check bug in a private copy of a FastAPI project, then coaches the user to find it, fix it and prove the fix.
+**Goal:** Build PatchLab 0.1.0, a Claude Code plugin that plants one missing-login-check bug in a private copy of a FastAPI project, then coaches the user to find it, fix it and prove the fix. A read-only scan also points out possible missing login checks in the user's own code.
 
-**Architecture:** A Python command-line script copies the project, plants the bug from a fixed recipe, runs the checks and stores lab state. Four skills call the script and present its JSON output. A hook stops Claude from opening answer files. No server and no planting by Claude.
+**Architecture:** A Python command-line script copies the project, plants the bug from a fixed recipe, runs the checks and stores lab state. Five skills call the script and present its JSON output. A hook stops Claude from opening answer files. No server and no planting by Claude.
 
 **Tech Stack:** Python 3.10+ (standard library only for the plugin), pytest for the plugin's own tests, FastAPI for the sample app, Claude Code skills and hooks.
 
@@ -13,13 +13,14 @@
 ## Global Constraints
 
 - Plugin name: `patchlab`. Version: `0.1.0`. License: MIT. Author: Priyanshu Verma.
-- Commands: `/patchlab:start`, `/patchlab:hint`, `/patchlab:check`, `/patchlab:review`.
+- Commands: `/patchlab:start`, `/patchlab:hint`, `/patchlab:check`, `/patchlab:review`, `/patchlab:scan`.
 - Never write to, install into or delete from the user's original project.
 - Plugin scripts import only the Python standard library. `probe.py` is the one exception: it runs with the target project's Python and may import FastAPI.
 - Must work on Windows, macOS and Linux. Use `pathlib`, never shell strings, and pass commands to `subprocess.run` as lists.
 - All labs live under `~/.patchlab/`. Tests override this with the `PATCHLAB_HOME` environment variable.
 - Every command prints one JSON object to stdout. Success: `{"ok": true, ...}`, exit 0. Expected failure: `{"ok": false, "code": "...", "message": "..."}`, exit 1.
 - Output from `start`, `hint` and `check` never contains the planted route, function name, line number or original code. Hint 2 may name the file.
+- `scan` only reads files. It never runs the project, changes it or contacts a network address.
 - Defensive use only: send probe requests to the in-process test client, never to a network address.
 - Every lab copy says: "This lab contains a deliberate bug. Do not deploy it."
 
@@ -50,7 +51,7 @@ Not checked by the prototype: removing a login *parameter* (form B in Task 3), a
 patchlab/
 ├── .claude-plugin/plugin.json, marketplace.json
 ├── hooks/hooks.json
-├── skills/start|hint|check|review/SKILL.md
+├── skills/start|hint|check|review|scan/SKILL.md
 ├── scripts/
 │   ├── patchlab.py            # command-line entry point only
 │   ├── guard.py               # hook that protects answer files
@@ -61,6 +62,8 @@ patchlab/
 │       ├── store.py           # lab state and answers on disk
 │       ├── runner.py          # safe environment, probes, project tests
 │       ├── lab.py             # create, hint, check, review
+│       ├── login.py           # recognizes login checks (Task 11)
+│       ├── scan.py            # read-only scan (Task 11)
 │       ├── disguise.py        # harmless edits that hide the bug from a diff
 │       └── recipes/base.py, missing_login_check.py
 ├── sample_app/                # small FastAPI app with its own tests
@@ -497,7 +500,7 @@ This prevents accidents. It does not stop a determined student, and the README m
 
 ---
 
-### Task 10: Four skills
+### Task 10: Four lab skills
 
 **Files:**
 - Create: `skills/start/SKILL.md`, `skills/hint/SKILL.md`, `skills/check/SKILL.md`, `skills/review/SKILL.md`
@@ -520,7 +523,65 @@ All skills: if `ok` is false, explain `message` in plain words and offer the sam
 
 ---
 
-### Task 11: Release
+### Task 11: Scan your own code
+
+**Files:**
+- Create: `scripts/plab/login.py`, `scripts/plab/scan.py`, `skills/scan/SKILL.md`
+- Modify: `scripts/plab/recipes/missing_login_check.py`, `scripts/patchlab.py`, `tests/test_skills.py`
+- Test: `tests/test_scan.py`
+
+**Interfaces:**
+- Consumes: `LabError`, and the exclusion rules from `workspace.py`
+- Produces, in `login.py` (moved out of the recipe, with no behavior change):
+  - `find_login_functions(root: Path) -> set[str]`
+- Produces, in `scan.py`:
+
+```python
+@dataclass(frozen=True)
+class Finding:
+    file: str; line: int; function: str
+    method: str; path: str       # path as written in the decorator
+    confidence: str              # "likely" or "possible"
+    reason: str
+
+def scan_project(root: Path) -> list[Finding]: ...
+```
+
+- Command: `python scripts/patchlab.py scan --project PATH`. Success keys: `ok, routes_checked, findings, note`.
+- `note` is always: `This checks only for missing login checks. No findings does not mean the project is secure.`
+
+- [ ] **Step 1:** Move the login detection into `login.py`. Run all existing tests. Expected: pass, with no test changes.
+- [ ] **Step 2:** Write failing tests:
+
+| Test name | Input | Expected |
+| --- | --- | --- |
+| `test_clean_sample_app` | `sample_app` | no findings |
+| `test_finds_open_route_among_protected_ones` | file with two protected GET routes and one open DELETE route | one `likely` finding for the DELETE route |
+| `test_used_login_parameter_counts` | login parameter used in the body | no finding |
+| `test_router_protection_counts` | `APIRouter(dependencies=[Depends(user)])` | no finding |
+| `test_include_router_protection_counts` | `app.include_router(reports.router, dependencies=[Depends(user)])` | no finding |
+| `test_app_protection_counts` | `FastAPI(dependencies=[Depends(user)])` | no finding |
+| `test_public_routes_are_ignored` | open `/login`, `/register`, `/token`, `/health`, `/` | no finding |
+| `test_middleware_lowers_confidence` | open route plus `@app.middleware("http")` | `possible`, and `reason` mentions middleware |
+| `test_no_login_anywhere` | app with no login functions | `LabError` code `no_login_checks` |
+| `test_scan_never_runs_project` | `main.py` writes a marker file when imported | marker file does not exist |
+| `test_scan_leaves_project_unchanged` | any project | same `fingerprint` before and after |
+| `test_scan_refuses_lab_copy` | folder inside `~/.patchlab/labs` | `LabError` code `lab_copy` |
+
+- [ ] **Step 3:** Run them. Expected: fail.
+- [ ] **Step 4:** Implement with `ast` only. Check `get`, `post`, `put`, `patch` and `delete` routes. A finding is `likely` when at least half of the other non-public routes in the same file are protected, otherwise `possible`. Lower `likely` to `possible` when the app uses middleware or a router's inclusion cannot be resolved. Ignore a route when its last path part is `login`, `logout`, `register`, `signup`, `token`, `refresh`, `health`, `docs`, `redoc`, `openapi.json` or empty at the app root. Sort by confidence, then file and line.
+- [ ] **Step 5:** Write `skills/scan/SKILL.md` with `disable-model-invocation: true` and `argument-hint: "[project folder]"`. Claude must:
+  - Before scanning, confirm that the user owns the code or has permission to check it.
+  - Read each reported route and say whether it looks like a real problem, an intentional public route or unclear.
+  - Say "possible problem", never "confirmed vulnerability".
+  - Offer a fix, but change the project only after the user agrees.
+  - Show `note`, and suggest a full security scanner for other bug types.
+  - Offer `/patchlab:start` as practice.
+- [ ] **Step 6:** Add `scan` to the skill test. Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add read-only login check scan`.
+
+---
+
+### Task 12: Release
 
 **Files:**
 - Create: `.claude-plugin/marketplace.json`, `.github/workflows/test.yml`
@@ -543,7 +604,7 @@ All skills: if `ok` is false, explain `message` in plain words and offer the sam
 }
 ```
 
-- [ ] **Step 2:** Write the README: what it does, a short example, install commands, requirements (`python` available as a command, Python 3.10+, a FastAPI project with its own `.venv`), the four commands, how to add a recipe, and these limits: one bug type, GET routes only, answers can be found by a determined user, Claude reads some project code, passing does not prove a project is secure.
+- [ ] **Step 2:** Write the README: what it does, a short example, install commands, requirements (`python` available as a command, Python 3.10+, a FastAPI project with its own `.venv`), the five commands, how to add a recipe, and these limits: one bug type, labs use GET routes only, the scan finds only possible missing login checks, answers can be found by a determined user, Claude reads some project code, passing does not prove a project is secure.
 - [ ] **Step 3:** Add a GitHub Actions workflow that runs the plugin and sample tests on Windows and Ubuntu with Python 3.10 and 3.13.
 - [ ] **Step 4:** Run all tests, then `claude plugin validate . --profile directory --strict`. A missing icon is the only acceptable warning; add one before submitting to the directory.
 - [ ] **Step 5:** Install from the local folder and run one sample lab: `claude plugin marketplace add ./`, then `claude plugin install patchlab@patchlab-marketplace`.
@@ -551,4 +612,4 @@ All skills: if `ok` is false, explain `message` in plain words and offer the sam
 
 ## Not in this plan
 
-Each of these needs its own plan after the trial results are known: the other five bug types, Flask and Express support, testing with three students, and submission to Anthropic's plugin directory.
+Each of these needs its own plan after the trial results are known: the other five bug types, scanning for them, Flask and Express support, testing with three students, and submission to Anthropic's plugin directory.
