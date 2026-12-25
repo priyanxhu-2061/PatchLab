@@ -22,3 +22,11 @@ def sample(tmp_path):
     root = tmp_path / "नमूना app"
     shutil.copytree(SAMPLE_APP, root, ignore=shutil.ignore_patterns("__pycache__", ".*"))
     return root
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    """Keep every lab of a test inside its temporary folder."""
+    folder = tmp_path / "patchlab home"
+    monkeypatch.setenv("PATCHLAB_HOME", str(folder))
+    return folder

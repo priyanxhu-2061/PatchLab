@@ -1,0 +1,247 @@
+"""Create labs."""
+
+import ast
+import random
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+from plab import store
+from plab.errors import LabError
+from plab.recipes import RECIPES
+from plab.recipes.base import Candidate, Recipe
+from plab.runner import TestResult, find_python, probe, run_project_tests
+from plab.store import Answer, LabState
+from plab.workspace import copy_project, fingerprint, project_files, scan_for_remote_databases
+
+SAMPLE_APP = Path(__file__).parents[2] / "sample_app"
+MAX_TRIES = 5
+WARNING = "This lab contains a deliberate bug. Do not deploy it."
+COACHING = "Coach the user. Do not find, name or fix the planted bug for them."
+
+
+class Rejected(Exception):
+    """This place cannot be used for a lab. The first argument is a short reason."""
+
+
+@dataclass
+class Verifier:
+    """Plants bugs in a clean copy and checks that each one makes a valid lab."""
+
+    root: Path
+    python: Path
+    scratch: Path
+    clean_tests: TestResult | None = None  # from the clean copy, once it has run
+
+    def verify(self, recipe: Recipe, candidate: Candidate) -> Answer:
+        """Check the clean, planted and restored copy. The copy ends up restored."""
+        clean = self._probe(candidate)
+        if any(200 <= status < 300 for status in clean.statuses):
+            raise LabError(
+                "original_unprotected",
+                f"Your own project has a real problem. In {candidate.file}, the route function "
+                f"{candidate.function} seems to require a login, but it answered a visitor who "
+                "was not logged in. PatchLab did not create this lab.",
+            )
+        if clean.statuses == (0, 0):
+            raise Rejected("route_not_found")
+        if not clean.protected:
+            raise Rejected("clean_not_protected")
+        if self.clean_tests is None:
+            self.clean_tests = self._run_tests()
+        if self.clean_tests.state == "failed":
+            raise LabError(
+                "project_tests_fail",
+                "The project's own tests fail before any bug is planted, so a fix could not be "
+                f"graded. Last output:\n{self.clean_tests.output}",
+            )
+
+        file = self.root / candidate.file
+        source = file.read_bytes()
+        try:
+            planted = recipe.plant(source, candidate)
+            file.write_bytes(planted)
+            self._expect(candidate, protected=False, failure="planted_still_protected")
+        except LabError as error:  # for example planting_failed or app_does_not_start
+            raise Rejected(error.code) from error
+        finally:
+            file.write_bytes(source)
+        self._expect(candidate, protected=True, failure="restored_not_protected")
+        return Answer(
+            candidate, *_route_sources(source, planted, candidate),
+            sorted(map(list, clean.routes)),
+        )
+
+    def _expect(self, candidate: Candidate, protected: bool, failure: str) -> None:
+        if self._probe(candidate).protected is not protected:
+            raise Rejected(failure)
+        if self._run_tests().state != self.clean_tests.state:
+            raise Rejected("project_tests_catch_bug" if not protected else "restored_tests_differ")
+
+    def _probe(self, candidate: Candidate):
+        return probe(self.python, self.root, candidate, self.scratch)
+
+    def _run_tests(self) -> TestResult:
+        return run_project_tests(self.python, self.root, self.scratch)
+
+
+def _route_sources(source: bytes, planted: bytes, candidate: Candidate) -> tuple[str, str]:
+    """The route function before and after planting. Planting never adds or removes functions."""
+    def functions(code: bytes) -> list:
+        nodes = ast.walk(ast.parse(code))
+        return [n for n in nodes if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+
+    def text(code: bytes, node) -> str:
+        first = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+        return b"".join(code.splitlines(keepends=True)[first - 1:node.end_lineno]).decode()
+
+    before = functions(source)
+    index = next(
+        i for i, f in enumerate(before)
+        if (f.name, f.lineno) == (candidate.function, candidate.line)
+    )
+    return text(source, before[index]), text(planted, functions(planted)[index])
+
+
+def _check_project(project: Path) -> Path:
+    if not project.is_dir():
+        raise LabError("project_not_found", f"There is no folder at {project}.")
+    project = project.resolve()
+    if store.home().resolve().is_relative_to(project):
+        raise LabError(
+            "project_contains_labs",
+            "This folder contains PatchLab's own lab folder. Choose the project folder itself.",
+        )
+    return project
+
+
+def _candidates(root: Path, recipe_id: str | None) -> list[tuple[Recipe, Candidate]]:
+    if recipe_id is not None and recipe_id not in RECIPES:
+        raise LabError("unknown_recipe", f"Unknown recipe. Choose one of: {', '.join(RECIPES)}.")
+    recipes = [RECIPES[recipe_id]] if recipe_id else list(RECIPES.values())
+    found = [(recipe, candidate) for recipe in recipes for candidate in recipe.find(root)]
+    if not found:
+        raise LabError(
+            "no_matching_code",
+            "PatchLab found no GET route with a login check that it knows how to remove. "
+            "You can use the sample app instead.",
+        )
+    return found
+
+
+@contextmanager
+def _guarded(project: Path) -> Iterator[Path]:
+    """Refuse unsafe projects, provide a scratch folder, and check the original afterwards."""
+    before = fingerprint(project)
+    scan_for_remote_databases(project)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+        yield Path(scratch)
+    if fingerprint(project) != before:
+        raise LabError(
+            "original_changed",
+            "Files in your original project changed while PatchLab was working, so nothing was "
+            "kept. If you were not editing the project yourself, check its recent changes: its "
+            "own code or tests may write outside the copy.",
+        )
+
+
+def create_lab(project: Path, python: Path | None, recipe_id: str | None) -> LabState:
+    project = _check_project(project)
+    python = find_python(project, python)
+    lab_id = None
+    try:
+        with _guarded(project) as scratch:
+            lab_id = store.new_lab()
+            return _build(lab_id, project, python, recipe_id, scratch)
+    except BaseException:
+        if lab_id:
+            store.delete_lab(lab_id)
+        raise
+
+
+def _build(
+    lab_id: str, project: Path, python: Path, recipe_id: str | None, scratch: Path
+) -> LabState:
+    root = store.lab_folder(lab_id)
+    copy_project(project, root)
+    candidates = _candidates(root, recipe_id)
+    random.shuffle(candidates)
+    verifier = Verifier(root, python, scratch)
+    for recipe, candidate in candidates[:MAX_TRIES]:
+        try:
+            answer = verifier.verify(recipe, candidate)
+            break
+        except Rejected:
+            continue
+    else:
+        raise LabError(
+            "no_valid_lab",
+            "PatchLab tried the matching routes, but none made a fair lab. This happens when the "
+            "project's own tests already catch the bug, or when the routes do not answer 401 or "
+            "403 to visitors. You can use the sample app instead.",
+        )
+
+    file = root / candidate.file
+    file.write_bytes(recipe.plant(file.read_bytes(), candidate))
+    _save_planted_files(root, store.answer_folder(lab_id) / "planted")
+    store.save_answer(lab_id, answer)
+    _write_notices(root)
+    state = LabState(
+        lab_id=lab_id, project=str(project), folder=str(root), python=str(python),
+        recipe_id=recipe.id, level=recipe.level, status="active", hints_used=0,
+        has_project_tests=verifier.clean_tests.state != "none",
+    )
+    store.save_state(state)
+    return state
+
+
+def _save_planted_files(root: Path, dest: Path) -> None:
+    for file in project_files(root):
+        if file.suffix == ".py":
+            target = dest / file.relative_to(root)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(file, target)
+
+
+def _write_notices(root: Path) -> None:
+    (root / "PATCHLAB_LAB.md").write_text(f"# PatchLab lab\n\n{WARNING}\n", encoding="utf-8")
+    with (root / "CLAUDE.md").open("a", encoding="utf-8") as guide:
+        guide.write(f"\n## PatchLab\n\n{WARNING}\n{COACHING}\n")
+
+
+def sample_python(setup: bool) -> Path:
+    """The Python environment for the sample app. Creates it only when setup is true."""
+    folder = store.home() / "venv"
+    ready = folder / "patchlab-ready"
+    if not ready.is_file():
+        if not setup:
+            raise LabError(
+                "sample_setup_needed",
+                "The sample app needs its own Python environment. Setting it up downloads "
+                f"FastAPI, httpx and pytest into {folder}. Run start --sample --setup to agree.",
+            )
+        shutil.rmtree(folder, ignore_errors=True)
+        _setup([sys.executable, "-m", "venv", str(folder)])
+        _setup([
+            str(_venv_python(folder)), "-m", "pip", "install", "-q",
+            "--disable-pip-version-check", "-r", str(SAMPLE_APP / "requirements.txt"),
+        ])
+        ready.touch()
+    return _venv_python(folder)
+
+
+def _venv_python(folder: Path) -> Path:
+    windows = folder / "Scripts" / "python.exe"
+    return windows if windows.is_file() else folder / "bin" / "python"
+
+
+def _setup(command: list[str]) -> None:
+    process = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace")
+    if process.returncode:
+        reason = "\n".join((process.stdout + process.stderr).strip().splitlines()[-10:])
+        raise LabError("sample_setup_failed", f"The sample app could not be set up. {reason}")

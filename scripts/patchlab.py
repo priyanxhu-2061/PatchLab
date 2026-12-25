@@ -1,0 +1,65 @@
+"""PatchLab's command line. Every command prints one JSON object to stdout."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from plab import lab
+from plab.errors import LabError
+from plab.recipes import RECIPES
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str):
+        raise LabError("bad_arguments", message)
+
+
+def start(options: argparse.Namespace) -> dict:
+    if options.sample:
+        python = options.python or lab.sample_python(options.setup)
+        state = lab.create_lab(lab.SAMPLE_APP, python, options.recipe)
+    else:
+        state = lab.create_lab(options.project, options.python, options.recipe)
+    return {
+        "lab_id": state.lab_id,
+        "level": state.level,
+        "briefing": RECIPES[state.recipe_id].briefing,
+        "folder": state.folder,
+        "has_project_tests": state.has_project_tests,
+    }
+
+
+def parse(arguments: list[str]) -> argparse.Namespace:
+    parser = Parser(prog="patchlab")
+    commands = parser.add_subparsers(required=True, dest="command")
+
+    command = commands.add_parser("start", help="create a lab")
+    command.set_defaults(run=start)
+    source = command.add_mutually_exclusive_group(required=True)
+    source.add_argument("--project", type=Path, help="folder of a FastAPI project")
+    source.add_argument("--sample", action="store_true", help="use the bundled sample app")
+    command.add_argument("--setup", action="store_true", help="install the sample app's packages")
+    command.add_argument("--python", type=Path, help="the project's Python, if not in .venv")
+    command.add_argument("--recipe", help="bug to plant")
+    return parser.parse_args(arguments)
+
+
+def main(arguments: list[str]) -> int:
+    try:
+        options = parse(arguments)
+        result = {"ok": True, **options.run(options)}
+    except LabError as error:
+        result = {"ok": False, "code": error.code, "message": error.message}
+    except Exception as error:
+        # Keep the promise of one JSON object, even for a bug in PatchLab itself.
+        result = {
+            "ok": False, "code": "internal_error",
+            "message": f"PatchLab hit an unexpected error: {type(error).__name__}.",
+        }
+    print(json.dumps(result))
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -11,8 +11,8 @@ See [DESIGN.md](DESIGN.md) for the design.
 
 ```bash
 python -m venv .venv
-.venv/bin/python -m pip install -r sample_app/requirements.txt
-.venv/bin/python -m pytest
+.venv/bin/python -m pip install -r sample_app/requirements.txt pytest-xdist
+.venv/bin/python -m pytest -n auto
 ```
 
 On Windows, use `.venv\Scripts\python` instead of `.venv/bin/python`.
