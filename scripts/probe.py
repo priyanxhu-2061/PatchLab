@@ -1,4 +1,4 @@
-"""Ask one route of a FastAPI app for data without a valid login.
+"""Send a few requests to one route of a FastAPI app, and report the status codes.
 
 This file runs with the target project's own Python, so it must not import PatchLab.
 It reads JSON from stdin and prints one JSON object after a PATCHLAB_RESULT line. Requests go
@@ -65,14 +65,16 @@ def probe(request):
             == re.sub(r"\W", "_", request["function"] + path) + "_" + method
         )
     ]
-    statuses = [0, 0]
+    statuses = [0 for _ in request["visits"]]
     if len(matches) == 1:
         url = re.sub(r"\{[^}]*\}", "1", matches[0])
         # Not used as a context manager, so the app's startup code does not run.
         client = TestClient(app, raise_server_exceptions=False, follow_redirects=False)
         statuses = [
-            client.request(request["method"].upper(), url, headers=headers).status_code
-            for headers in ({}, {"Authorization": "Bearer patchlab-invalid"})
+            client.request(
+                request["method"].upper(), visit["url"] or url, headers=visit["headers"]
+            ).status_code
+            for visit in request["visits"]
         ]
     return {
         "statuses": statuses, "routes": routes,

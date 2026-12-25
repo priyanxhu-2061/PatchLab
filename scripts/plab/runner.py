@@ -5,11 +5,11 @@ import json
 import os
 import shlex
 import subprocess
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from plab.errors import LabError
-from plab.recipes.base import Candidate
+from plab.recipes.base import Candidate, Visit
 from plab.workspace import is_test_file, parse_project, project_files
 
 PROBE = Path(__file__).parent.parent / "probe.py"
@@ -22,13 +22,9 @@ DUMMY_SECRET = "patchlab-dummy-secret-not-for-real-use"
 
 @dataclass(frozen=True)
 class ProbeResult:
-    statuses: tuple[int, int]  # no token, invalid token; 0 if the route was not found
+    statuses: tuple[int, ...]  # one for each visit; 0 if the route was not found
     routes: frozenset[tuple[str, str]]  # (method, path) from OpenAPI
     path: str  # of the probed route; empty if it was not found
-
-    @property
-    def protected(self) -> bool:
-        return all(status in (401, 403) for status in self.statuses)
 
 
 @dataclass(frozen=True)
@@ -135,14 +131,15 @@ def _tail(text: str) -> str:
 
 
 def probe(
-    python: Path, root: Path, candidate: Candidate, scratch: Path, path: str = ""
+    python: Path, root: Path, candidate: Candidate, scratch: Path, visits: tuple[Visit, ...],
+    path: str = "",
 ) -> ProbeResult:
     """Call the candidate's route, found by its path if that is known, else by function name."""
     module, attribute = find_app(root)
     request = {
         "root": str(root), "module": module, "attribute": attribute,
         "file": candidate.file, "function": candidate.function, "method": candidate.method,
-        "path": path,
+        "path": path, "visits": [asdict(visit) for visit in visits],
     }
     process = _run([str(python), str(PROBE)], root, scratch, json.dumps(request))
     # The project may print anything, so only the line after the last marker counts.

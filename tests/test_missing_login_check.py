@@ -154,3 +154,14 @@ def test_stale_candidate_is_refused():
     with pytest.raises(LabError) as e:
         RECIPE.plant(b"x = 1\n", Candidate("main.py", "a", "get", 1, "decorator", "user"))
     assert e.value.code == "planting_failed"
+
+
+@pytest.mark.parametrize("statuses,safe,is_open", [
+    ((401, 403), True, False),
+    ((401, 200), False, True),
+    ((0, 0), False, False),
+    ((500, 500), False, False),
+])
+def test_login_rules(statuses, safe, is_open):
+    assert (RECIPE.is_safe(statuses), RECIPE.is_open(statuses)) == (safe, is_open)
+    assert RECIPE.still_works(statuses)

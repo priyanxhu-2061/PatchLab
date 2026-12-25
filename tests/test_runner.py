@@ -4,10 +4,11 @@ from conftest import PYTHON
 from plab import runner
 from plab.errors import LabError
 from plab.recipes import RECIPES
-from plab.recipes.base import Candidate
+from plab.recipes.base import Candidate, Visit
 from plab.runner import find_app, find_python, probe, run_project_tests, safe_env
 
 RECIPE = RECIPES["missing-login-check"]
+VISITS = RECIPE.visits(None, "")
 ANY = Candidate("main.py", "a", "get", 1, "decorator", "user")
 
 
@@ -22,9 +23,9 @@ def write_app(root, code):
 
 
 def test_sample_route_is_protected(sample, scratch):
-    result = probe(PYTHON, sample, summary_route(sample), scratch)
+    result = probe(PYTHON, sample, summary_route(sample), scratch, VISITS)
     assert result.statuses == (401, 401)
-    assert result.protected is True
+    assert RECIPE.is_safe(result.statuses)
     assert ("get", "/reports/summary") in result.routes
 
 
@@ -32,9 +33,9 @@ def test_planted_route_is_open(sample, scratch):
     candidate = summary_route(sample)
     file = sample / candidate.file
     file.write_bytes(RECIPE.plant(file.read_bytes(), candidate))
-    result = probe(PYTHON, sample, candidate, scratch)
+    result = probe(PYTHON, sample, candidate, scratch, VISITS)
     assert result.statuses == (200, 200)
-    assert result.protected is False
+    assert not RECIPE.is_safe(result.statuses)
 
 
 def test_path_parameters_and_noisy_output(tmp_path, scratch):
@@ -43,7 +44,19 @@ def test_path_parameters_and_noisy_output(tmp_path, scratch):
         "atexit.register(print, 'bye')\napp = FastAPI()\n"
         "@app.get('/items/{item_id}/x')\ndef a(item_id: int):\n    return item_id\n"
     ))
-    assert probe(PYTHON, root, ANY, scratch).statuses == (200, 200)
+    assert probe(PYTHON, root, ANY, scratch, VISITS).statuses == (200, 200)
+
+
+def test_visits_with_their_own_url(tmp_path, scratch):
+    root = write_app(tmp_path / "p", (
+        "from fastapi import Header\napp = FastAPI()\n"
+        "@app.get('/items/{item_id}')\ndef a(item_id: int, x_who: str = Header('')):\n"
+        "    return {}['missing'] if item_id == 7 and x_who == 'me' else 1\n"
+    ))
+    visits = (Visit({"X-Who": "me"}, "/items/7"), Visit({}, "/items/7"), Visit({"X-Who": "me"}))
+    assert probe(PYTHON, root, ANY, scratch, visits).statuses == (500, 200, 200)
+    missing = Candidate("main.py", "b", "get", 1, "decorator", "user")
+    assert probe(PYTHON, root, missing, scratch, visits).statuses == (0, 0, 0)
 
 
 def test_redirect_to_login_page_is_not_followed(tmp_path, scratch):
@@ -52,14 +65,14 @@ def test_redirect_to_login_page_is_not_followed(tmp_path, scratch):
         "@app.get('/a')\ndef a():\n    return RedirectResponse('/login')\n"
         "@app.get('/login')\ndef login():\n    return 1\n"
     ))
-    assert probe(PYTHON, root, ANY, scratch).statuses == (307, 307)
+    assert probe(PYTHON, root, ANY, scratch, VISITS).statuses == (307, 307)
 
 
 def test_missing_route_gives_zero(tmp_path, scratch):
     root = write_app(tmp_path / "p", "app = FastAPI()\n@app.get('/b')\ndef b():\n    return 1\n")
-    result = probe(PYTHON, root, ANY, scratch)
+    result = probe(PYTHON, root, ANY, scratch, VISITS)
     assert result.statuses == (0, 0) and result.routes == {("get", "/b")}
-    assert result.protected is False
+    assert not RECIPE.is_safe(result.statuses)
 
 
 def test_startup_code_does_not_run(tmp_path, scratch):
@@ -68,7 +81,7 @@ def test_startup_code_does_not_run(tmp_path, scratch):
         "@asynccontextmanager\nasync def life(app):\n    raise RuntimeError('started')\n    yield\n"
         "app = FastAPI(lifespan=life)\n@app.get('/a')\ndef a():\n    return 1\n"
     ))
-    assert probe(PYTHON, root, ANY, scratch).statuses == (200, 200)
+    assert probe(PYTHON, root, ANY, scratch, VISITS).statuses == (200, 200)
 
 
 def test_environment_hides_user_secrets(tmp_path, scratch, monkeypatch):
@@ -101,7 +114,7 @@ def test_outside_import_is_refused(tmp_path, scratch, monkeypatch):
     use_path(monkeypatch, original)
     monkeypatch.setattr(runner, "find_app", lambda root: ("realapp", "app"))
     with pytest.raises(LabError) as e:
-        probe(PYTHON, lab, ANY, scratch)
+        probe(PYTHON, lab, ANY, scratch, VISITS)
     assert e.value.code == "wrong_project_loaded"
 
 
@@ -118,7 +131,7 @@ def test_route_file_from_original_is_refused(tmp_path, scratch, monkeypatch):
     use_path(monkeypatch, tmp_path / "original/lib")
     candidate = Candidate("lib/shop/routes.py", "a", "get", 4, "decorator", "user")
     with pytest.raises(LabError) as e:
-        probe(PYTHON, tmp_path / "lab", candidate, scratch)
+        probe(PYTHON, tmp_path / "lab", candidate, scratch, VISITS)
     assert e.value.code == "wrong_project_loaded"
 
 
@@ -148,14 +161,14 @@ def test_finds_python_environment(tmp_path, name):
 def test_broken_app_reports_reason(tmp_path, scratch):
     root = write_app(tmp_path / "p", "app = FastAPI()\nraise RuntimeError('boom')\n")
     with pytest.raises(LabError) as e:
-        probe(PYTHON, root, ANY, scratch)
+        probe(PYTHON, root, ANY, scratch, VISITS)
     assert e.value.code == "app_does_not_start" and "boom" in e.value.message
 
 
 def test_app_that_exits_reports_reason(tmp_path, scratch):
     root = write_app(tmp_path / "p", "app = FastAPI()\nimport os\nos._exit(3)\n")
     with pytest.raises(LabError) as e:
-        probe(PYTHON, root, ANY, scratch)
+        probe(PYTHON, root, ANY, scratch, VISITS)
     assert e.value.code == "app_does_not_start"
 
 
@@ -167,7 +180,7 @@ def test_missing_test_client_names_package(tmp_path, scratch):
     python = next(p for p in [tmp_path / "v/bin/python", tmp_path / "v/Scripts/python.exe"] if p.exists())
     root = write_app(tmp_path / "p", "app = FastAPI()\n")
     with pytest.raises(LabError) as e:
-        probe(python, root, ANY, scratch)
+        probe(python, root, ANY, scratch, VISITS)
     assert e.value.code == "missing_test_client" and "httpx" in e.value.message
 
 
@@ -175,7 +188,7 @@ def test_slow_project_times_out(tmp_path, scratch, monkeypatch):
     monkeypatch.setattr(runner, "TIMEOUT", 1)
     root = write_app(tmp_path / "p", "import time\napp = FastAPI()\ntime.sleep(30)\n")
     with pytest.raises(LabError) as e:
-        probe(PYTHON, root, ANY, scratch)
+        probe(PYTHON, root, ANY, scratch, VISITS)
     assert e.value.code == "timed_out"
 
 

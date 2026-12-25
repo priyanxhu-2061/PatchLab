@@ -9,7 +9,7 @@ from plab.errors import LabError
 from plab.login import (
     FunctionNode, depends_on, find_login_functions, functions_in, parameter_dependency, parameters_of,
 )
-from plab.recipes.base import Candidate
+from plab.recipes.base import Candidate, Visit
 from plab.workspace import parse_project
 
 
@@ -34,6 +34,11 @@ class MissingLoginCheck:
         "Protect whole routers by default, for example with APIRouter(dependencies=[...]), and "
         "make public routes the exception. Add a test that calls every private route without "
         "a token and expects 401."
+    )
+    open_message = "The app works, but private information is still open to visitors."
+    real_problem = (
+        "In {file}, the route function {function} seems to require a login, but it answered a "
+        "visitor who was not logged in."
     )
 
     def find(self, root: Path) -> list[Candidate]:
@@ -63,6 +68,18 @@ class MissingLoginCheck:
         except (SyntaxError, ValueError):
             pass
         raise LabError("planting_failed", "The bug could not be planted in this place.")
+
+    def visits(self, candidate: Candidate, sample: str) -> tuple[Visit, ...]:
+        return Visit({}), Visit({"Authorization": "Bearer patchlab-invalid"})
+
+    def is_safe(self, statuses: tuple[int, ...]) -> bool:
+        return all(status in (401, 403) for status in statuses)
+
+    def is_open(self, statuses: tuple[int, ...]) -> bool:
+        return any(200 <= status < 300 for status in statuses)
+
+    def still_works(self, statuses: tuple[int, ...]) -> bool:
+        return True  # only the project knows a real login, so its own tests cover this
 
 
 @dataclass(frozen=True)

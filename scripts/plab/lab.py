@@ -18,7 +18,7 @@ from plab.disguise import disguise
 from plab.errors import LabError
 from plab.recipes import RECIPES
 from plab.recipes.base import Candidate, Recipe
-from plab.runner import TestResult, find_python, probe, run_project_tests
+from plab.runner import ProbeResult, TestResult, find_python, probe, run_project_tests
 from plab.store import Answer, LabState
 from plab.workspace import copy_project, fingerprint, project_files, scan_for_remote_databases
 
@@ -40,23 +40,23 @@ class Verifier:
     root: Path
     python: Path
     scratch: Path
+    sample: str = ""
     clean_tests: TestResult | None = None  # from the clean copy, once it has run
     use_disguise: bool = False
     disguised: bool | None = None  # None until the first clean check is done
 
     def verify(self, recipe: Recipe, candidate: Candidate) -> Answer:
         """Check the clean, planted and restored copy. The copy ends up restored."""
-        clean = self._probe(candidate)
-        if any(200 <= status < 300 for status in clean.statuses):
+        clean = self._probe(recipe, candidate)
+        if recipe.is_open(clean.statuses):
+            problem = recipe.real_problem.format(file=candidate.file, function=candidate.function)
             raise LabError(
                 "original_unprotected",
-                f"Your own project has a real problem. In {candidate.file}, the route function "
-                f"{candidate.function} seems to require a login, but it answered a visitor who "
-                "was not logged in. PatchLab did not create this lab.",
+                f"Your own project has a real problem. {problem} PatchLab did not create this lab.",
             )
-        if clean.statuses == (0, 0):
+        if not any(clean.statuses):
             raise Rejected("route_not_found")
-        if not clean.protected:
+        if not (recipe.is_safe(clean.statuses) and recipe.still_works(clean.statuses)):
             raise Rejected("clean_not_protected")
         if self.clean_tests is None:
             self.clean_tests = self._run_tests()
@@ -68,32 +68,32 @@ class Verifier:
             )
 
         if self.use_disguise and self.disguised is None:
-            self.disguised = self._disguise(candidate)
+            self.disguised = self._disguise(recipe, candidate)
 
         file = self.root / candidate.file
         source = file.read_bytes()
         try:
             planted = recipe.plant(source, candidate)
             file.write_bytes(planted)
-            self._expect(candidate, protected=False, failure="planted_still_protected")
+            self._expect(recipe, candidate, safe=False, failure="planted_still_protected")
         except LabError as error:  # for example planting_failed or app_does_not_start
             raise Rejected(error.code) from error
         finally:
             file.write_bytes(source)
-        self._expect(candidate, protected=True, failure="restored_not_protected")
+        self._expect(recipe, candidate, safe=True, failure="restored_not_protected")
         return Answer(
             candidate, *_route_sources(source, planted, candidate),
             sorted(map(list, clean.routes)), clean.path,
         )
 
-    def _disguise(self, candidate: Candidate) -> bool:
+    def _disguise(self, recipe: Recipe, candidate: Candidate) -> bool:
         """Rename variables in the clean copy. Undo it if the app no longer works the same."""
         before = {file: file.read_bytes() for file in project_files(self.root)}
         # Renaming never moves a line, so the candidates that were found stay correct.
         if not disguise(self.root, seed=random.randrange(2**32)):
             return False
         try:
-            self._expect(candidate, protected=True, failure="disguise_broke_app")
+            self._expect(recipe, candidate, safe=True, failure="disguise_broke_app")
         except (Rejected, LabError):
             for file, source in before.items():
                 if file.read_bytes() != source:
@@ -101,14 +101,16 @@ class Verifier:
             return False
         return True
 
-    def _expect(self, candidate: Candidate, protected: bool, failure: str) -> None:
-        if self._probe(candidate).protected is not protected:
+    def _expect(self, recipe: Recipe, candidate: Candidate, safe: bool, failure: str) -> None:
+        statuses = self._probe(recipe, candidate).statuses
+        if recipe.is_safe(statuses) is not safe or not recipe.still_works(statuses):
             raise Rejected(failure)
         if self._run_tests().state != self.clean_tests.state:
-            raise Rejected("project_tests_catch_bug" if not protected else "restored_tests_differ")
+            raise Rejected("project_tests_catch_bug" if not safe else "restored_tests_differ")
 
-    def _probe(self, candidate: Candidate):
-        return probe(self.python, self.root, candidate, self.scratch)
+    def _probe(self, recipe: Recipe, candidate: Candidate) -> ProbeResult:
+        visits = recipe.visits(candidate, self.sample)
+        return probe(self.python, self.root, candidate, self.scratch, visits)
 
     def _run_tests(self) -> TestResult:
         return run_project_tests(self.python, self.root, self.scratch)
@@ -130,6 +132,12 @@ def _route_sources(source: bytes, planted: bytes, candidate: Candidate) -> tuple
         if (f.name, f.lineno) == (candidate.function, candidate.line)
     )
     return text(source, before[index]), text(planted, functions(planted)[index])
+
+
+def sample_name(project: Path) -> str:
+    """The name of a bundled sample app, or nothing for the user's own project."""
+    names = (name for name, path in SAMPLE_APPS.items() if path.resolve() == project.resolve())
+    return next(names, "")
 
 
 def check_project(project: Path) -> Path:
@@ -205,7 +213,7 @@ def _try_project(project: Path, python: Path | None) -> dict:
             copy_project(project, root)
             candidates = _candidates(root, None)
             result["candidates"] = len(candidates)
-            verifier = Verifier(root, python, scratch)
+            verifier = Verifier(root, python, scratch, sample_name(project))
             for recipe, candidate in candidates:
                 try:
                     verifier.verify(recipe, candidate)
@@ -233,7 +241,8 @@ def _build(
     copy_project(project, root)
     candidates = _candidates(root, recipe_id)
     random.shuffle(candidates)
-    verifier = Verifier(root, python, scratch, use_disguise=True)
+    sample = sample_name(project)
+    verifier = Verifier(root, python, scratch, sample, use_disguise=True)
     for recipe, candidate in candidates[:MAX_TRIES]:
         try:
             answer = verifier.verify(recipe, candidate)
@@ -257,7 +266,7 @@ def _build(
         lab_id=lab_id, project=str(project), folder=str(root), python=str(python),
         recipe_id=recipe.id, level=recipe.level, status="active", hints_used=0,
         has_project_tests=verifier.clean_tests.state != "none",
-        disguised=verifier.disguised,
+        disguised=verifier.disguised, sample=sample,
     )
     store.save_state(state)
     return state
@@ -303,10 +312,11 @@ def check(lab_id: str | None = None) -> dict:
 
 
 def _grade(state: LabState, answer: Answer) -> tuple[str, str]:
-    root, python = Path(state.folder), Path(state.python)
+    root, python, recipe = Path(state.folder), Path(state.python), RECIPES[state.recipe_id]
+    visits = recipe.visits(answer.candidate, state.sample)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
         try:
-            result = probe(python, root, answer.candidate, Path(scratch), answer.path)
+            result = probe(python, root, answer.candidate, Path(scratch), visits, answer.path)
             tests = run_project_tests(python, root, Path(scratch))
         except LabError as error:
             if error.code not in ("app_does_not_start", "app_not_found", "timed_out"):
@@ -324,8 +334,8 @@ def _grade(state: LabState, answer: Answer) -> tuple[str, str]:
         )
     if tests.state == "none" and state.has_project_tests:
         return "app_broken", "The app starts, but its own tests can no longer be found."
-    if not result.protected:
-        return "not_fixed", "The app works, but private information is still open to visitors."
+    if not recipe.is_safe(result.statuses):
+        return "not_fixed", recipe.open_message
     if tests.state == "none":
         return "needs_review", (
             "The hole is closed. The project has no tests of its own, so check that real users "

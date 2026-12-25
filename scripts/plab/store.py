@@ -23,6 +23,7 @@ class LabState:
     hints_used: int
     has_project_tests: bool
     disguised: bool
+    sample: str = ""  # name of the sample app; empty for the user's own project
 
 
 @dataclass

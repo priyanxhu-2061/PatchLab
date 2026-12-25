@@ -10,6 +10,7 @@ from conftest import PYTHON, SAMPLE_APP
 from plab import lab, store
 from plab.errors import LabError
 from plab.lab import create_lab
+from plab.recipes import RECIPES
 from plab.runner import probe
 from plab.workspace import fingerprint
 
@@ -41,8 +42,11 @@ def test_creates_valid_lab(sample, scratch):
     answer = store.load_answer(state.lab_id)
     assert (state.status, state.level, state.hints_used) == ("active", "easy", 0)
     assert state.has_project_tests is True
-    assert probe(PYTHON, Path(state.folder), answer.candidate, scratch).protected is False
-    assert probe(PYTHON, sample, answer.candidate, scratch).protected is True
+    recipe = RECIPES[state.recipe_id]
+    visits = recipe.visits(answer.candidate, state.sample)
+    planted = probe(PYTHON, Path(state.folder), answer.candidate, scratch, visits)
+    original = probe(PYTHON, sample, answer.candidate, scratch, visits)
+    assert not recipe.is_safe(planted.statuses) and recipe.is_safe(original.statuses)
     assert fingerprint(sample) == before
 
 

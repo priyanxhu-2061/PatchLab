@@ -64,6 +64,14 @@ def test_unchanged_lab_is_not_fixed(folder):
     assert store.latest_lab().status == "active"
 
 
+def test_state_from_first_release_is_readable(folder, home):
+    file = home / "state/lab-1.json"
+    state = json.loads(file.read_text())
+    del state["sample"]
+    file.write_text(json.dumps(state))
+    assert check()["verdict"] == "not_fixed"
+
+
 def test_correct_fix_passes(folder):
     edit(folder, PLANTED, FIXED)
     result = check()
