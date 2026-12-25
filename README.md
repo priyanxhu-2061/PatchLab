@@ -1,64 +1,82 @@
 # PatchLab
 
-PatchLab is a Claude Code plugin for practicing secure coding. It copies a FastAPI project, plants
+PatchLab is a Claude Code plugin for practicing secure coding. It copies a small FastAPI app, plants
 one realistic security bug in the copy, and coaches you to find it, fix it and prove the fix with
-tests. Your original project is never edited.
+tests. You can practice on three bundled sample apps or on your own project, which is never edited.
 
 Security scanners find problems for you. PatchLab trains you to find them yourself. It is for
 developers who want to spot security mistakes in code review, and for students who need realistic
 defensive practice.
 
-> **Status: in development (0.1.0, not released).** Creating a lab works from the command line. The
-> `/patchlab:*` commands do not exist yet, so the plugin cannot be used from inside Claude Code.
+## Install
 
-| Part | Status |
+You need Claude Code and Python 3.10 or newer, available as the command `python`. In Claude Code:
+
+```text
+/plugin marketplace add priyanxhu-2061/PatchLab
+/plugin install patchlab@patchlab-marketplace
+```
+
+## A lab from start to finish
+
+```text
+> /patchlab:start clinic
+
+Lab 1 · Easy · clinic
+Report: "A tester says they could read private information without logging in."
+Your job: find the cause and fix it without breaking the app.
+Folder: /home/you/.patchlab/labs/lab-1
+
+> /patchlab:hint        Look at how the app decides who may call each route...
+
+  (you edit the code in the lab folder)
+
+> /patchlab:check       Passed: the hole is closed, and the app's own tests still pass.
+> /patchlab:review      The bug, your fix, its OWASP category and how to prevent it
+```
+
+The first lab with a sample app asks before it downloads FastAPI, httpx and pytest into
+`~/.patchlab/venv`.
+
+## Commands
+
+| Command | What it does |
 | --- | --- |
-| Safe project copy, bug planting, lab verification | Works |
-| Sample app | Works |
-| `start` and `trial` on the command line | Work |
-| Hints, fix checking and review | Planned |
-| Harmless edits that hide the bug from a file comparison | Planned |
-| Hook that keeps Claude away from the answer files | Planned |
-| `/patchlab:*` commands and marketplace install | Planned |
-| Read-only scan of your own code | Planned |
+| `/patchlab:start [shop, clinic, school or folder]` | Creates a lab and shows the briefing. Without a name, it picks a sample app |
+| `/patchlab:hint` | Gives one hint at a time: the area, then the file, then the idea |
+| `/patchlab:check` | Says whether the hole is closed and the app still works |
+| `/patchlab:review` | Explains the bug, your fix and how to prevent it. Before you pass, it asks whether you want to give up |
+| `/patchlab:scan [folder]` | Lists routes in your own code that may be missing a login check |
 
-## Try it
+`check` gives one of four verdicts:
 
-You need Python 3.10 or newer, available as `python`.
+| Verdict | Meaning |
+| --- | --- |
+| `passed` | The hole is closed and the app's own tests pass |
+| `needs_review` | The hole is closed, but the project has no tests to prove that the app still works |
+| `not_fixed` | The app works, but the hole is still open |
+| `app_broken` | The app does not start, a route is gone, or its tests fail |
 
-```bash
-git clone https://github.com/priyanxhu-2061/PatchLab.git
-cd PatchLab
-python scripts/patchlab.py start --sample --setup
-```
+## Sample apps
 
-`--setup` downloads FastAPI, httpx and pytest into `~/.patchlab/venv`. You need it only once.
-The command prints one JSON object, shown here on several lines:
+| App | How it checks logins |
+| --- | --- |
+| `shop` | `dependencies=[Depends(...)]` in the route decorator |
+| `clinic` | A parameter with `Depends(...)` and `OAuth2PasswordBearer` |
+| `school` | A parameter with `Annotated[..., Depends(...)]` |
 
-```json
-{
-  "ok": true,
-  "lab_id": "lab-1",
-  "level": "easy",
-  "briefing": "A tester says they could read private information without logging in.",
-  "folder": "/home/you/.patchlab/labs/lab-1",
-  "has_project_tests": true
-}
-```
-
-Open the folder, find the route that lost its login check and fix it. Until `check` is built,
-PatchLab cannot grade your fix. The answer is in `~/.patchlab/answers/lab-1/answer.json`.
+Each app has four places where the bug can appear, so there are 12 different labs.
 
 ## Use your own project
 
-```bash
-python scripts/patchlab.py start --project path/to/project
+```text
+/patchlab:start path/to/project
 ```
 
 The project needs:
 
 - a FastAPI app created outside any function, such as `app = FastAPI()`
-- its own `.venv` or `venv` folder with its requirements and `httpx`, or a path given with `--python`
+- its own `.venv` or `venv` folder with its requirements and `httpx`
 - a GET route with a login check in one of these forms:
 
 ```python
@@ -69,48 +87,32 @@ def reports(user: User = Depends(require_user)):             # user is not used 
 def reports(user: Annotated[User, Depends(require_user)]):   # user is not used in the function
 ```
 
-PatchLab recognizes a login check when the function does one of these things:
+The login check itself must create an `HTTPException` with status 401 or 403, or depend on a
+`fastapi.security` object or on another login check.
 
-- creates an `HTTPException` with status 401 or 403
-- depends on a `fastapi.security` object, such as `OAuth2PasswordBearer`
-- depends on another login check
+**Many real projects do not fit.** In a [trial](TRIAL.md), none of three did. The sample apps always
+fit.
 
-**Many real projects do not fit yet.** In the [first trial](TRIAL.md), none of three projects could
-be used for a lab. One had no login, one used an unsupported style, and one had an unfinished login
-check. The sample app always fits.
+## Scan your own code
 
-## Commands
+`/patchlab:scan` reads a project and lists GET, POST, PUT, PATCH and DELETE routes without a login
+check. It never runs or changes the project. It understands more styles than the labs do, such as
+type aliases, custom error classes, role checks and apps made by a function.
 
-| Command | What it does |
-| --- | --- |
-| `start --sample [--setup]` | Creates a lab from the bundled sample app |
-| `start --project PATH` | Creates a lab from your own project |
-| `trial PATH [PATH ...]` | Tests every matching route in each project and keeps no lab |
+- `likely` means that at least half of the other private routes in the same file are protected.
+- `possible` means that PatchLab is less sure, for example because the app has its own middleware.
 
-| Option | For | Meaning |
-| --- | --- | --- |
-| `--python PATH` | `start`, `trial` | The Python to run the project with, if it is not in `.venv` or `venv` |
-| `--recipe ID` | `start` | The bug to plant. The only one so far is `missing-login-check` |
-
-Run them as `python scripts/patchlab.py <command>`. Success prints `"ok": true` and exits with 0.
-Failure prints `"ok": false` with a `code` and a `message`, and exits with 1.
-
-These Claude Code commands are planned:
-
-| Command | What it will do |
-| --- | --- |
-| `/patchlab:start` | Create a lab and show the briefing |
-| `/patchlab:hint` | Give one hint at a time: the area, then the file, then the idea |
-| `/patchlab:check` | Say whether the hole is closed and the app still works |
-| `/patchlab:review` | Explain the bug, your fix and how to prevent it |
-| `/patchlab:scan` | List routes in your own code that may be missing a login check, without running it |
+Routes such as `/login` and `/health` are ignored. A route that answers 401 or 403 in its own code
+counts as protected. The scan can miss problems and can report routes that are public on purpose.
+Scan only code that you own or have permission to check.
 
 ## How a lab is made
 
 1. PatchLab takes a fingerprint of your project and looks for remote database addresses.
 2. It copies the project to `~/.patchlab/labs/`.
 3. It finds matching routes, shuffles them and tries up to five.
-4. For each route, it checks the copy at three points:
+4. It renames some local variables, so that comparing files does not point straight at the bug.
+5. For each route, it checks the copy at three points:
 
 | Copy | Route without a valid login | Project's own tests |
 | --- | --- | --- |
@@ -118,10 +120,11 @@ These Claude Code commands are planned:
 | With the bug | Open | Same result as the clean copy |
 | Restored | Refused again | Same result as the clean copy |
 
-5. It plants the bug again in the first route that passes, and saves the answer in a separate folder.
-6. It takes the fingerprint again. If your project changed, it deletes the lab and tells you.
+6. It plants the bug again in the first route that passes, and saves the answer in a separate folder.
+7. It takes the fingerprint again. If your project changed, it deletes the lab and tells you.
 
-The script plants the bug from a fixed recipe. Claude does not choose it or see it in the output.
+The script plants the bug from a fixed recipe. Claude does not choose it or see it in
+the output, and a hook stops Claude from opening the answer files.
 
 ## Bugs
 
@@ -150,35 +153,40 @@ network access, so use only projects you trust.
 
 ## Limits
 
-- There is one bug type, for GET routes in FastAPI projects.
+- There is one bug type, and labs use GET routes in FastAPI projects only.
 - PatchLab refuses a project that contains a full remote database address, such as
   `postgresql://user@db.example.com/app`. It does not notice a host stored on its own, such as
   `DB_HOST = "db.example.com"`. Do not use a project whose code or tests can reach a live database.
-- These styles are not recognized yet: login checks behind a type alias
-  (`CurrentUser = Annotated[User, Depends(...)]`), custom error classes, apps made by a factory
-  function, and custom operation IDs.
-- The answer is an ordinary file on your computer, so a determined student can open it.
+- Labs do not support login checks behind a type alias
+  (`CurrentUser = Annotated[User, Depends(...)]`), custom error classes, apps made by a function, or
+  custom operation IDs.
+- A determined student can find the answer. It is an ordinary file on your computer, the hook only
+  prevents accidents, and the original sample apps are public.
+- `check` relies on the project's own tests to notice a fix that locks out real users. If your
+  project does not test the route with a logged-in user, `passed` can be wrong.
 - When you use Claude in a lab, it may read the project's code. Do not use confidential projects.
 - Fixing the planted bug does not prove that your real project is secure.
-- The tests have been run on Linux only. The code is written for Windows and macOS too.
+- PatchLab is tested on Linux and Windows. It is written for macOS too, but not tested there.
 
 ## When something goes wrong
 
 | Code | Meaning | What to do |
 | --- | --- | --- |
-| `sample_setup_needed` | The sample app has no environment yet | Add `--setup` |
+| `sample_setup_needed` | The sample apps have no environment yet | Agree to the setup, or add `--setup` |
 | `no_environment` | No Python environment was found | Create `.venv` in the project, or use `--python` |
 | `missing_test_client` | FastAPI's test client needs `httpx` | Install `httpx` in the project's environment |
-| `app_not_found` | There is no `app = FastAPI()` line | Use the sample app |
+| `app_not_found` | There is no `app = FastAPI()` line | Use a sample app |
 | `app_does_not_start` | The app fails when it is imported | Read the reason in the message |
 | `wrong_project_loaded` | Python loaded your original project, often after `pip install -e` | Use an environment without that install |
 | `remote_database` | The code contains a remote database address | Move the address to `.env` |
 | `project_tests_fail` | The project's tests fail before planting | Fix the tests first |
-| `no_matching_code` | No route has a login check in a supported form | Use the sample app |
-| `no_valid_lab` | Matching routes were found, but none made a fair lab | Use the sample app |
+| `no_matching_code` | No route has a login check in a supported form | Use a sample app |
+| `no_valid_lab` | Matching routes were found, but none made a fair lab | Use a sample app |
+| `lab_not_finished` | The lab has no passing check yet | Run `check`, or give up |
+| `no_login_checks` | The scan found no login check at all | Check whether the app should have a login |
 | `original_unprotected` | **A real problem:** a route in your project seems to need a login but is open | Check the route named in the message |
 | `original_changed` | Your project changed while the lab was being made | Do not edit during `start`, and check for tests that write outside the project copy |
-| `timed_out` | The project took longer than 120 seconds | Use a smaller project or the sample app |
+| `timed_out` | The project took longer than 120 seconds | Use a smaller project or a sample app |
 
 ## Files
 
@@ -189,18 +197,24 @@ Labs are stored in `~/.patchlab/`. Set `PATCHLAB_HOME` to use another folder.
 ├── labs/lab-1/       the copy you work in
 ├── answers/lab-1/    the answer and the planted files
 ├── state/lab-1.json  lab status
-└── venv/             environment for the sample app
+└── venv/             environment for the sample apps
 ```
 
 The code uses only the Python standard library, except `probe.py`, which runs with the target
 project's Python.
 
 ```text
+skills/                     the five commands
+hooks/hooks.json            runs the answer guard
 scripts/patchlab.py         command line
+scripts/guard.py            keeps Claude away from the answer files
 scripts/probe.py            calls one route inside the target project's Python
 scripts/plab/workspace.py   copy, fingerprint and database address check
 scripts/plab/runner.py      safe environment, route checks and project tests
-scripts/plab/lab.py         lab creation and trial
+scripts/plab/lab.py         lab creation, hints, grading, review and trial
+scripts/plab/disguise.py    harmless edits that hide the bug
+scripts/plab/login.py       recognizes login checks
+scripts/plab/scan.py        read-only scan
 scripts/plab/store.py       lab state and answers
 scripts/plab/recipes/       one file per bug
 sample_apps/                shop, clinic and school, each with its own tests
@@ -215,7 +229,22 @@ python -m venv .venv
 .venv/bin/python -m pytest -n auto
 ```
 
-On Windows, use `.venv\Scripts\python` instead of `.venv/bin/python`.
+On Windows, use `.venv\Scripts\python` instead of `.venv/bin/python`. To try the plugin without
+installing it, run `claude --plugin-dir .`.
+
+The commands also work without Claude, and print one JSON object:
+
+```bash
+python scripts/patchlab.py start --sample shop --setup
+```
+
+| Command | Options |
+| --- | --- |
+| `start` | `--sample [NAME]` or `--project PATH`; `--setup`, `--python PATH`, `--recipe ID` |
+| `hint`, `check` | `--lab ID` |
+| `review` | `--lab ID`, `--give-up` |
+| `scan` | `--project PATH` |
+| `trial PATH [PATH ...]` | `--python PATH`. Tests every matching route in each project and keeps no lab |
 
 To add a bug, create a class in `scripts/plab/recipes/` that follows `Recipe` in `base.py`, and add
 it to `RECIPES` in `recipes/__init__.py`. A recipe has:

@@ -1,0 +1,12 @@
+{
+  "name": "patchlab-marketplace",
+  "description": "PatchLab: hands-on secure coding practice",
+  "owner": { "name": "Priyanshu Verma" },
+  "plugins": [
+    {
+      "name": "patchlab",
+      "source": "./",
+      "description": "Practice finding and fixing security bugs in a safe copy of your own FastAPI project"
+    }
+  ]
+}
