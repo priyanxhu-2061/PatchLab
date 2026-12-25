@@ -30,6 +30,11 @@ class Answer:
     original: str  # source of the route before planting
     planted: str
     routes: list[list[str]]
+    path: str  # of the planted route
+
+    @property
+    def original_routes(self) -> set[tuple[str, str]]:
+        return {tuple(route) for route in self.routes}
 
 
 def home() -> Path:

@@ -1,6 +1,7 @@
-"""Create labs, and try out projects without keeping a lab."""
+"""Create labs, give hints, grade fixes and explain the answer."""
 
 import ast
+import difflib
 import random
 import shutil
 import subprocess
@@ -76,7 +77,7 @@ class Verifier:
         self._expect(candidate, protected=True, failure="restored_not_protected")
         return Answer(
             candidate, *_route_sources(source, planted, candidate),
-            sorted(map(list, clean.routes)),
+            sorted(map(list, clean.routes)), clean.path,
         )
 
     def _expect(self, candidate: Candidate, protected: bool, failure: str) -> None:
@@ -252,6 +253,103 @@ def _write_notices(root: Path) -> None:
     (root / "PATCHLAB_LAB.md").write_text(f"# PatchLab lab\n\n{WARNING}\n", encoding="utf-8")
     with (root / "CLAUDE.md").open("a", encoding="utf-8") as guide:
         guide.write(f"\n## PatchLab\n\n{WARNING}\n{COACHING}\n")
+
+
+def hint(lab_id: str | None = None) -> dict:
+    state = store.latest_lab(lab_id)
+    hints = RECIPES[state.recipe_id].hints
+    state.hints_used = min(state.hints_used + 1, len(hints))
+    store.save_state(state)
+    file = Path(store.load_answer(state.lab_id).candidate.file)
+    text = hints[state.hints_used - 1].format(
+        area=file.parent.name or Path(state.project).name, file=file.as_posix()
+    )
+    return {"ok": True, "number": state.hints_used, "of": len(hints), "hint": text}
+
+
+def check(lab_id: str | None = None) -> dict:
+    """Grade the student's files without changing them."""
+    state = store.latest_lab(lab_id)
+    answer = store.load_answer(state.lab_id)
+    verdict, message = _grade(state, answer)
+    if state.status != "given_up":
+        state.status = verdict if verdict in ("passed", "needs_review") else "active"
+        store.save_state(state)
+    return {
+        "ok": True, "verdict": verdict, "app_message": message, "changes": _changes(state),
+    }
+
+
+def _grade(state: LabState, answer: Answer) -> tuple[str, str]:
+    root, python = Path(state.folder), Path(state.python)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+        try:
+            result = probe(python, root, answer.candidate, Path(scratch), answer.path)
+            tests = run_project_tests(python, root, Path(scratch))
+        except LabError as error:
+            if error.code not in ("app_does_not_start", "app_not_found", "timed_out"):
+                raise
+            # An error message can quote the student's code, which may name the planted route.
+            names = (answer.candidate.function, answer.path, Path(answer.candidate.file).name)
+            if any(name in error.message for name in names):
+                return "app_broken", "The app does not start. Run it to see the error."
+            return "app_broken", error.message
+    if not answer.original_routes <= result.routes:
+        return "app_broken", "The app starts, but a route that it had before is gone."
+    if tests.state == "failed":
+        return "app_broken", (
+            "The app starts, but its own tests fail. Run them in the lab folder to see which."
+        )
+    if tests.state == "none" and state.has_project_tests:
+        return "app_broken", "The app starts, but its own tests can no longer be found."
+    if not result.protected:
+        return "not_fixed", "The app works, but private information is still open to visitors."
+    if tests.state == "none":
+        return "needs_review", (
+            "The hole is closed. The project has no tests of its own, so check that real users "
+            "can still get in."
+        )
+    return "passed", "The hole is closed and the app's own tests pass."
+
+
+def _changes(state: LabState) -> str:
+    """What the student changed since the bug was planted."""
+    def read(root: Path) -> dict[str, list[str]]:
+        return {
+            file.relative_to(root).as_posix():
+                file.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+            for file in project_files(root) if file.suffix == ".py"
+        }
+
+    before = read(store.answer_folder(state.lab_id) / "planted")
+    after = read(Path(state.folder))
+    lines = [
+        line if line.endswith("\n") else line + "\n"
+        for file in sorted(before.keys() | after.keys())
+        for line in difflib.unified_diff(
+            before.get(file, []), after.get(file, []), f"planted/{file}", f"yours/{file}"
+        )
+    ]
+    return "".join(lines)
+
+
+def review(lab_id: str | None = None, give_up: bool = False) -> dict:
+    state = store.latest_lab(lab_id)
+    if state.status == "active":
+        if not give_up:
+            raise LabError(
+                "lab_not_finished",
+                "This lab is not finished. Run check after your fix, or give up to see the answer.",
+            )
+        state.status = "given_up"
+        store.save_state(state)
+    recipe, answer = RECIPES[state.recipe_id], store.load_answer(state.lab_id)
+    return {
+        "ok": True, "status": state.status, "title": recipe.title, "owasp": recipe.owasp,
+        "file": answer.candidate.file, "function": answer.candidate.function,
+        "original": answer.original, "planted": answer.planted, "changes": _changes(state),
+        "lesson": recipe.lesson, "prevention": recipe.prevention,
+    }
 
 
 def choose_sample() -> Path:

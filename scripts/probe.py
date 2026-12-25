@@ -56,11 +56,14 @@ def probe(request):
         for method in item if method in METHODS
     ]
     # Included routers have no path in app.routes, so match FastAPI's default operation ID.
+    # A known path is better: it still works after the student renames the function.
     matches = [
         path for method, path in routes
-        if method == request["method"]
-        and app.openapi()["paths"][path][method].get("operationId")
-        == re.sub(r"\W", "_", request["function"] + path) + "_" + method
+        if method == request["method"] and (
+            path == request["path"] if request["path"]
+            else app.openapi()["paths"][path][method].get("operationId")
+            == re.sub(r"\W", "_", request["function"] + path) + "_" + method
+        )
     ]
     statuses = [0, 0]
     if len(matches) == 1:
@@ -71,7 +74,10 @@ def probe(request):
             client.request(request["method"].upper(), url, headers=headers).status_code
             for headers in ({}, {"Authorization": "Bearer patchlab-invalid"})
         ]
-    return {"statuses": statuses, "routes": routes}
+    return {
+        "statuses": statuses, "routes": routes,
+        "path": matches[0] if len(matches) == 1 else "",
+    }
 
 
 def main():

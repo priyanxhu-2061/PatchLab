@@ -24,6 +24,7 @@ DUMMY_SECRET = "patchlab-dummy-secret-not-for-real-use"
 class ProbeResult:
     statuses: tuple[int, int]  # no token, invalid token; 0 if the route was not found
     routes: frozenset[tuple[str, str]]  # (method, path) from OpenAPI
+    path: str  # of the probed route; empty if it was not found
 
     @property
     def protected(self) -> bool:
@@ -133,11 +134,15 @@ def _tail(text: str) -> str:
     return "\n".join(text.strip().splitlines()[-OUTPUT_LINES:])
 
 
-def probe(python: Path, root: Path, candidate: Candidate, scratch: Path) -> ProbeResult:
+def probe(
+    python: Path, root: Path, candidate: Candidate, scratch: Path, path: str = ""
+) -> ProbeResult:
+    """Call the candidate's route, found by its path if that is known, else by function name."""
     module, attribute = find_app(root)
     request = {
         "root": str(root), "module": module, "attribute": attribute,
         "file": candidate.file, "function": candidate.function, "method": candidate.method,
+        "path": path,
     }
     process = _run([str(python), str(PROBE)], root, scratch, json.dumps(request))
     # The project may print anything, so only the line after the last marker counts.
@@ -149,7 +154,7 @@ def probe(python: Path, root: Path, candidate: Candidate, scratch: Path) -> Prob
     result = json.loads(lines[len(lines) - lines[::-1].index(MARKER)])
     if "code" in result:
         raise LabError(result["code"], result["message"])
-    return ProbeResult(tuple(result["statuses"]), frozenset(map(tuple, result["routes"])))
+    return ProbeResult(tuple(result["statuses"]), frozenset(map(tuple, result["routes"])), result["path"])
 
 
 def run_project_tests(python: Path, root: Path, scratch: Path) -> TestResult:

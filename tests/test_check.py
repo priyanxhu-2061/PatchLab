@@ -1,0 +1,208 @@
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from conftest import PYTHON, SAMPLE_APP
+from test_create_lab import command
+
+from plab import lab, store
+from plab.errors import LabError
+from plab.lab import check, create_lab, hint, review
+from plab.workspace import copy_project
+
+PLANTED = '@router.get("/summary")'
+FIXED = '@router.get("/summary", dependencies=[Depends(require_user)])'
+SECRETS = ["report_summary", "/reports/summary", "reports.py"]
+
+
+def summary_first(items):
+    items.sort(key=lambda item: item[1].function != "report_summary")
+
+
+@pytest.fixture(scope="session")
+def lab_homes(tmp_path_factory):
+    """One lab for the sample app with its tests, and one without. Tests copy them."""
+    homes = {}
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(lab.random, "shuffle", summary_first)
+        for name in ["with_tests", "without_tests"]:
+            project = tmp_path_factory.mktemp(name) / "shop"
+            copy_project(SAMPLE_APP, project)
+            if name == "without_tests":
+                shutil.rmtree(project / "tests")
+            homes[name] = tmp_path_factory.mktemp(name + "_home") / "home"
+            patch.setenv("PATCHLAB_HOME", str(homes[name]))
+            create_lab(project, PYTHON, None)
+    return homes
+
+
+def open_lab(source, home):
+    shutil.copytree(source, home)
+    state = store.latest_lab()
+    state.folder = str(store.lab_folder(state.lab_id))
+    store.save_state(state)
+    return Path(state.folder)
+
+
+@pytest.fixture
+def folder(lab_homes, home):
+    return open_lab(lab_homes["with_tests"], home)
+
+
+def edit(folder, old, new, file="app/routers/reports.py"):
+    path = folder / file
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def test_unchanged_lab_is_not_fixed(folder):
+    result = check()
+    assert set(result) == {"ok", "verdict", "app_message", "changes"}
+    assert (result["ok"], result["verdict"], result["changes"]) == (True, "not_fixed", "")
+    assert store.latest_lab().status == "active"
+
+
+def test_correct_fix_passes(folder):
+    edit(folder, PLANTED, FIXED)
+    result = check()
+    assert result["verdict"] == "passed"
+    assert f"+{FIXED}" in result["changes"] and f"-{PLANTED}" in result["changes"]
+    assert store.latest_lab().status == "passed"
+
+
+def test_different_correct_fix_passes(folder):
+    edit(folder, "def report_summary():", "def report_summary(user: dict = Depends(require_user)):")
+    assert check()["verdict"] == "passed"
+
+
+def test_renamed_function_can_pass(folder):
+    edit(folder, "def report_summary():", "def summary(user: dict = Depends(require_user)):")
+    assert check()["verdict"] == "passed"
+
+
+def test_undoing_a_fix_reopens_the_lab(folder):
+    edit(folder, PLANTED, FIXED)
+    check()
+    edit(folder, FIXED, PLANTED)
+    assert check()["verdict"] == "not_fixed"
+    assert store.latest_lab().status == "active"
+
+
+def test_deleted_route_is_app_broken(folder):
+    edit(folder, PLANTED + "\n", "")
+    assert check()["verdict"] == "app_broken"
+
+
+def test_blocking_everyone_is_app_broken(folder):
+    edit(folder, "def report_summary():", "def report_summary():\n    raise HTTPException(401)")
+    edit(folder, "import APIRouter, Depends", "import APIRouter, Depends, HTTPException")
+    assert check()["verdict"] == "app_broken"
+
+
+def test_wrong_dependency_is_not_fixed(folder):
+    edit(folder, PLANTED, (
+        "def checks_nothing():\n    return True\n\n\n"
+        '@router.get("/summary", dependencies=[Depends(checks_nothing)])'
+    ))
+    assert check()["verdict"] == "not_fixed"
+
+
+def test_syntax_error_is_app_broken(folder):
+    edit(folder, "def report_summary():", "def report_summary(:")
+    result = check()
+    assert result["verdict"] == "app_broken" and result["app_message"]
+
+
+def test_removed_tests_are_app_broken(folder):
+    edit(folder, PLANTED, FIXED)
+    shutil.rmtree(folder / "tests")
+    assert check()["verdict"] == "app_broken"
+
+
+def test_no_project_tests_needs_review(lab_homes, home):
+    folder = open_lab(lab_homes["without_tests"], home)
+    assert check()["verdict"] == "not_fixed"
+    edit(folder, PLANTED, FIXED)
+    assert check()["verdict"] == "needs_review"
+    assert store.latest_lab().status == "needs_review"
+
+
+@pytest.mark.parametrize("old,new", [
+    ("x", None),  # nothing changed
+    (PLANTED + "\n", ""),
+    ("def report_summary():", "def report_summary():\n    raise ValueError('/reports/summary')"),
+    ("def report_summary():", "report_summary()\ndef report_summary():"),
+])
+def test_check_does_not_name_the_route(folder, old, new):
+    if new is not None:
+        edit(folder, old, new)
+    message = check()["app_message"]
+    assert message
+    for secret in SECRETS:
+        assert secret not in message
+
+
+def test_check_never_changes_the_students_files(folder):
+    edit(folder, PLANTED, FIXED)
+    before = {p: p.read_bytes() for p in folder.rglob("*.*") if p.is_file()}
+    check()
+    assert {p: p.read_bytes() for p in folder.rglob("*.*") if p.is_file()} == before
+
+
+def test_new_and_deleted_files_are_in_changes(folder):
+    (folder / "app/extra.py").write_text("x = 1\n")
+    (folder / "app/routers/orders.py").unlink()
+    changes = check()["changes"]
+    assert "+x = 1" in changes and "-def list_orders" in changes
+
+
+def test_review_is_locked(folder):
+    with pytest.raises(LabError) as e:
+        review()
+    assert e.value.code == "lab_not_finished"
+    result = review(give_up=True)
+    assert set(result) == {
+        "ok", "status", "title", "owasp", "file", "function", "original", "planted", "changes",
+        "lesson", "prevention",
+    }
+    assert result["function"] == "report_summary" and result["status"] == "given_up"
+    assert FIXED in result["original"] and PLANTED in result["planted"]
+    assert store.latest_lab().status == "given_up"
+
+
+def test_review_after_passing(folder):
+    edit(folder, PLANTED, FIXED)
+    check()
+    result = review(give_up=True)
+    assert result["status"] == "passed" and FIXED in result["changes"]
+
+
+def test_giving_up_is_final(folder):
+    review(give_up=True)
+    edit(folder, PLANTED, FIXED)
+    assert check()["verdict"] == "passed"
+    assert store.latest_lab().status == "given_up"
+
+
+def test_hints_advance_and_stop_at_three(folder):
+    hints = [hint() for _ in range(4)]
+    assert [h["number"] for h in hints] == [1, 2, 3, 3]
+    assert all(h["ok"] and h["of"] == 3 for h in hints)
+    assert '"routers"' in hints[0]["hint"] and "reports.py" not in hints[0]["hint"]
+    assert "app/routers/reports.py" in hints[1]["hint"]
+    assert hints[2] == hints[3]
+    assert store.latest_lab().hints_used == 3
+    for text in [h["hint"] for h in hints]:
+        assert "report_summary" not in text and "/reports/summary" not in text
+
+
+def test_command_line(folder):
+    assert command("hint")[1]["number"] == 1
+    assert command("check", "--lab", "lab-1")[1]["verdict"] == "not_fixed"
+    code, output = command("review")
+    assert code == 1 and output["code"] == "lab_not_finished"
+    assert command("review", "--give-up")[1]["function"] == "report_summary"
+    assert command("hint", "--lab", "lab-7")[1]["code"] == "no_lab"
+    assert json.dumps(output)
