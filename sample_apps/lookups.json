@@ -1,0 +1,80 @@
+{
+  "shop": {
+    "find_wish": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "path": "/wishlist/find",
+      "plain": "Mug",
+      "apostrophe": "Baker's hat"
+    },
+    "find_gift_card": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "path": "/gift-cards/find",
+      "plain": "Dashain",
+      "apostrophe": "Mother's day"
+    },
+    "find_review": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "path": "/reviews/find",
+      "plain": "Keyboard",
+      "apostrophe": "Chef's knife"
+    }
+  },
+  "clinic": {
+    "find_supply": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "path": "/supplies/find",
+      "plain": "Gloves",
+      "apostrophe": "Nurse's watch"
+    },
+    "find_device": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "path": "/devices/find",
+      "plain": "Scanner",
+      "apostrophe": "Doctor's bag"
+    },
+    "find_contact": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "path": "/contacts/find",
+      "plain": "Lalit",
+      "apostrophe": "O'Brien"
+    }
+  },
+  "school": {
+    "find_club": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "path": "/clubs/find",
+      "plain": "Chess",
+      "apostrophe": "Children's choir"
+    },
+    "find_book": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "path": "/books/find",
+      "plain": "Muna Madan",
+      "apostrophe": "Charlotte's Web"
+    },
+    "find_trip": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "path": "/trips/find",
+      "plain": "Pokhara",
+      "apostrophe": "Queen's Forest"
+    }
+  }
+}

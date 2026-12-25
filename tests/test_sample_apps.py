@@ -74,3 +74,31 @@ def test_visitors_match_the_app(name, scratch):
 @pytest.mark.parametrize("name", APPS)
 def test_owner_routes_are_not_login_candidates(name):
     assert len(RECIPES["missing-login-check"].find(SAMPLE_APPS[name])) == 4
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_lookups_match_the_app(name, scratch):
+    lookups = json.loads((SAMPLE_APPS[name].parent / "lookups.json").read_text())[name]
+    assert len(lookups) == 3
+    code = (
+        "import json, sys\nfrom fastapi.testclient import TestClient\nfrom app.main import app\n"
+        "c = TestClient(app)\n"
+        "def ask(v, key, headers):\n"
+        "    return c.get(v['path'], params={'name': v[key]}, headers=headers).status_code\n"
+        "print(json.dumps([[ask(v, 'plain', v['headers']), ask(v, 'apostrophe', v['headers']),"
+        " ask(v, 'plain', {})] for v in json.loads(sys.argv[1]).values()]))\n"
+    )
+    process = subprocess.run(
+        [str(PYTHON), "-W", "ignore", "-c", code, json.dumps(lookups)],
+        cwd=SAMPLE_APPS[name], env=safe_env(SAMPLE_APPS[name], scratch),
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(process.stdout) == [[200, 200, 401]] * 3
+    assert all("'" in lookup["apostrophe"] for lookup in lookups.values())
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_lookup_routes_fit_no_older_recipe(name):
+    assert (SAMPLE_APPS[name] / "app/database.py").is_file()
+    assert len(RECIPES["missing-login-check"].find(SAMPLE_APPS[name])) == 4
+    assert len(RECIPES["missing-owner-check"].find(SAMPLE_APPS[name])) == 3

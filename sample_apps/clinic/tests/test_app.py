@@ -43,3 +43,14 @@ def test_doctor_opens_own_records():
 
 def test_missing_note():
     assert client.get("/notes/99", headers=DOCTOR).status_code == 404
+
+
+def test_search_finds_only_own_records():
+    for path, own, other in [
+        ("/supplies/find", "Gloves", "Masks"),
+        ("/devices/find", "Scanner", "Scale"),
+        ("/contacts/find", "Lalit", "Sita"),
+    ]:
+        found = client.get(path, params={"name": own}, headers=DOCTOR)
+        assert found.json()["name"] == own
+        assert client.get(path, params={"name": other}, headers=DOCTOR).status_code == 404

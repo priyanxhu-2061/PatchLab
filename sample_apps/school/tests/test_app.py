@@ -42,3 +42,14 @@ def test_student_opens_own_records():
 
 def test_missing_essay():
     assert client.get("/essays/99", headers=STUDENT).status_code == 404
+
+
+def test_search_finds_only_own_records():
+    for path, own, other in [
+        ("/clubs/find", "Chess", "Drama"),
+        ("/books/find", "Muna Madan", "Seto Bagh"),
+        ("/trips/find", "Pokhara", "Lumbini"),
+    ]:
+        found = client.get(path, params={"name": own}, headers=STUDENT)
+        assert found.json()["name"] == own
+        assert client.get(path, params={"name": other}, headers=STUDENT).status_code == 404

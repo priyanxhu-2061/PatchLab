@@ -48,3 +48,14 @@ def test_user_sees_own_addresses():
 
 def test_missing_order():
     assert client.get("/orders/99", headers=ALICE).status_code == 404
+
+
+def test_search_finds_only_own_records():
+    for path, own, other in [
+        ("/wishlist/find", "Mug", "Lamp"),
+        ("/gift-cards/find", "Dashain", "Birthday"),
+        ("/reviews/find", "Keyboard", "Monitor"),
+    ]:
+        found = client.get(path, params={"name": own}, headers=ALICE)
+        assert found.json()["name"] == own
+        assert client.get(path, params={"name": other}, headers=ALICE).status_code == 404
