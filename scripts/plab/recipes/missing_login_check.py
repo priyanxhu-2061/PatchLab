@@ -11,7 +11,7 @@ from plab.login import (
     parameters_of,
 )
 from plab.recipes.base import Candidate, Reply, Visit, status_of
-from plab.workspace import byte_range, parse_project
+from plab.workspace import parse_project, remove_item
 
 
 class MissingLoginCheck:
@@ -65,7 +65,7 @@ class MissingLoginCheck:
                 if (function.name, function.lineno) == (candidate.function, candidate.line):
                     for dependency in _dependencies(function):
                         if dependency.name == candidate.check:
-                            planted = _remove(source, dependency.siblings, dependency.index)
+                            planted = remove_item(source, dependency.siblings, dependency.index)
                             ast.parse(planted)
                             return planted
         except (SyntaxError, ValueError):
@@ -125,21 +125,3 @@ def _is_used(parameter: str | None, function: FunctionNode) -> bool:
         isinstance(node, ast.Name) and node.id == parameter
         for statement in function.body for node in ast.walk(statement)
     )
-
-
-def _remove(source: bytes, items: list[tuple[ast.AST, ast.AST]], index: int) -> bytes:
-    """Remove one item from a comma-separated list, together with one comma."""
-    def start(i: int) -> int:
-        return byte_range(source, items[i][0])[0]
-
-    def end(i: int) -> int:
-        return byte_range(source, items[i][1])[1]
-
-    if index + 1 < len(items):
-        return source[:start(index)] + source[start(index + 1):]
-    if index > 0:
-        return source[:end(index - 1)] + source[end(index):]
-    rest = source[end(index):]
-    if rest.lstrip().startswith(b","):
-        rest = rest.lstrip()[1:]
-    return source[:start(index)] + rest

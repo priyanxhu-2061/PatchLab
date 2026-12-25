@@ -90,6 +90,24 @@ def byte_range(source: bytes, node: ast.AST) -> tuple[int, int]:
     return start, end
 
 
+def remove_item(source: bytes, items: list[tuple[ast.AST, ast.AST]], index: int) -> bytes:
+    """Remove one item from a comma-separated list, together with one comma."""
+    def start(i: int) -> int:
+        return byte_range(source, items[i][0])[0]
+
+    def end(i: int) -> int:
+        return byte_range(source, items[i][1])[1]
+
+    if index + 1 < len(items):
+        return source[:start(index)] + source[start(index + 1):]
+    if index > 0:
+        return source[:end(index - 1)] + source[end(index):]
+    rest = source[end(index):]
+    if rest.lstrip().startswith(b","):
+        rest = rest.lstrip()[1:]
+    return source[:start(index)] + rest
+
+
 def fingerprint(root: Path) -> str:
     digest = hashlib.sha256()
     for path, file in sorted((f.relative_to(root).as_posix(), f) for f in project_files(root)):
