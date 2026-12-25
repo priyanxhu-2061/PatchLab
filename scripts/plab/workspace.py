@@ -118,5 +118,5 @@ def scan_for_remote_databases(root: Path) -> None:
                     f"{file.relative_to(root).as_posix()} contains the address of a remote "
                     "database. PatchLab stopped before running any project code, so that "
                     "database is not touched. Move the address to your .env file, or use "
-                    "the sample app.",
+                    "a sample app.",
                 )

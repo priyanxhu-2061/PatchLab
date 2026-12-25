@@ -10,6 +10,9 @@ from plab.errors import LabError
 from plab.recipes import RECIPES
 
 
+ANY = True  # --sample without a name
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message: str):
         raise LabError("bad_arguments", message)
@@ -18,10 +21,12 @@ class Parser(argparse.ArgumentParser):
 def start(options: argparse.Namespace) -> dict:
     if options.sample:
         python = options.python or lab.sample_python(options.setup)
-        state = lab.create_lab(lab.SAMPLE_APP, python, options.recipe)
+        project = lab.choose_sample() if options.sample is ANY else lab.SAMPLE_APPS[options.sample]
+        state = lab.create_lab(project, python, options.recipe)
     else:
         state = lab.create_lab(options.project, options.python, options.recipe)
     return {
+        "app": Path(state.project).name,
         "lab_id": state.lab_id,
         "level": state.level,
         "briefing": RECIPES[state.recipe_id].briefing,
@@ -42,8 +47,11 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     command.set_defaults(run=start)
     source = command.add_mutually_exclusive_group(required=True)
     source.add_argument("--project", type=Path, help="folder of a FastAPI project")
-    source.add_argument("--sample", action="store_true", help="use the bundled sample app")
-    command.add_argument("--setup", action="store_true", help="install the sample app's packages")
+    source.add_argument(
+        "--sample", nargs="?", const=ANY, choices=[*lab.SAMPLE_APPS],
+        help="use a bundled sample app; without a name, PatchLab chooses one",
+    )
+    command.add_argument("--setup", action="store_true", help="install the sample apps' packages")
     command.add_argument("--python", type=Path, help="the project's Python, if not in .venv")
     command.add_argument("--recipe", help="bug to plant")
 

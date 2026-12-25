@@ -20,7 +20,8 @@ from plab.runner import TestResult, find_python, probe, run_project_tests
 from plab.store import Answer, LabState
 from plab.workspace import copy_project, fingerprint, project_files, scan_for_remote_databases
 
-SAMPLE_APP = Path(__file__).parents[2] / "sample_app"
+SAMPLES = Path(__file__).parents[2] / "sample_apps"
+SAMPLE_APPS = {name: SAMPLES / name for name in ("shop", "clinic", "school")}
 MAX_TRIES = 5
 WARNING = "This lab contains a deliberate bug. Do not deploy it."
 COACHING = "Coach the user. Do not find, name or fix the planted bug for them."
@@ -130,7 +131,7 @@ def _candidates(root: Path, recipe_id: str | None) -> list[tuple[Recipe, Candida
         raise LabError(
             "no_matching_code",
             "PatchLab found no GET route with a login check that it knows how to remove. "
-            "You can use the sample app instead.",
+            "You can use a sample app instead.",
         )
     return found
 
@@ -222,7 +223,7 @@ def _build(
             "no_valid_lab",
             "PatchLab tried the matching routes, but none made a fair lab. This happens when the "
             "project's own tests already catch the bug, or when the routes do not answer 401 or "
-            "403 to visitors. You can use the sample app instead.",
+            "403 to visitors. You can use a sample app instead.",
         )
 
     file = root / candidate.file
@@ -253,22 +254,31 @@ def _write_notices(root: Path) -> None:
         guide.write(f"\n## PatchLab\n\n{WARNING}\n{COACHING}\n")
 
 
+def choose_sample() -> Path:
+    """A random sample app, but not the one from the newest lab."""
+    try:
+        previous = Path(store.latest_lab().project).name
+    except LabError:
+        previous = None
+    return random.choice([path for name, path in SAMPLE_APPS.items() if name != previous])
+
+
 def sample_python(setup: bool) -> Path:
-    """The Python environment for the sample app. Creates it only when setup is true."""
+    """The Python environment for the sample apps. Creates it only when setup is true."""
     folder = store.home() / "venv"
     ready = folder / "patchlab-ready"
     if not ready.is_file():
         if not setup:
             raise LabError(
                 "sample_setup_needed",
-                "The sample app needs its own Python environment. Setting it up downloads "
+                "The sample apps need their own Python environment. Setting it up downloads "
                 f"FastAPI, httpx and pytest into {folder}. Run start --sample --setup to agree.",
             )
         shutil.rmtree(folder, ignore_errors=True)
         _setup([sys.executable, "-m", "venv", str(folder)])
         _setup([
             str(_venv_python(folder)), "-m", "pip", "install", "-q",
-            "--disable-pip-version-check", "-r", str(SAMPLE_APP / "requirements.txt"),
+            "--disable-pip-version-check", "-r", str(SAMPLES / "requirements.txt"),
         ])
         ready.touch()
     return _venv_python(folder)
@@ -283,4 +293,4 @@ def _setup(command: list[str]) -> None:
     process = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace")
     if process.returncode:
         reason = "\n".join((process.stdout + process.stderr).strip().splitlines()[-10:])
-        raise LabError("sample_setup_failed", f"The sample app could not be set up. {reason}")
+        raise LabError("sample_setup_failed", f"The sample apps could not be set up. {reason}")

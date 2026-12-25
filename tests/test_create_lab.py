@@ -13,7 +13,7 @@ from plab.lab import create_lab
 from plab.runner import probe
 from plab.workspace import fingerprint
 
-SCRIPT = SAMPLE_APP.parent / "scripts/patchlab.py"
+SCRIPT = SAMPLE_APP.parents[1] / "scripts/patchlab.py"
 WARNING = "This lab contains a deliberate bug. Do not deploy it."
 
 
@@ -61,7 +61,7 @@ def test_saves_answer(sample, home):
 def test_start_output_hides_answer(sample):
     code, output = command("start", "--project", sample, "--python", PYTHON)
     assert code == 0
-    assert set(output) == {"ok", "lab_id", "level", "briefing", "folder", "has_project_tests"}
+    assert set(output) == {"ok", "app", "lab_id", "level", "briefing", "folder", "has_project_tests"}
     answer = store.load_answer(output["lab_id"])
     text = json.dumps(output)
     for secret in [answer.candidate.function, answer.candidate.file, "Depends", "/reports", "/admin"]:
@@ -71,7 +71,7 @@ def test_start_output_hides_answer(sample):
 def test_well_tested_route_is_skipped(sample):
     (sample / "tests/test_login.py").write_text(
         "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import app\n"
-        "@pytest.mark.parametrize('path', ['/reports/summary', '/reports/export'])\n"
+        "@pytest.mark.parametrize('path', ['/reports/summary', '/reports/export', '/reports/top-items'])\n"
         "def test_login(path):\n    assert TestClient(app).get(path).status_code == 401\n"
     )
     state = create_lab(sample, PYTHON, None)
@@ -109,7 +109,7 @@ def test_open_route_is_reported(sample, home):
     error = failure_code(sample, PYTHON, None)
     assert error.code == "original_unprotected"
     assert "app/routers/reports.py" in error.message
-    assert "report_summary" in error.message or "export_report" in error.message
+    assert any(name in error.message for name in ["report_summary", "export_report", "top_items"])
     assert files_in(home) == []
 
 
@@ -122,7 +122,7 @@ def test_no_valid_lab_when_every_route_is_well_tested(sample, home):
     (sample / "tests/test_login.py").write_text(
         "from fastapi.testclient import TestClient\nfrom app.main import app\n"
         "def test_login():\n"
-        "    for path in ['/reports/summary', '/reports/export', '/admin/audit-log']:\n"
+        "    for path in ['/reports/summary', '/reports/export', '/reports/top-items', '/admin/audit-log']:\n"
         "        assert TestClient(app).get(path).status_code == 401\n"
     )
     assert failure_code(sample, PYTHON, None).code == "no_valid_lab"
@@ -193,7 +193,7 @@ def test_planted_copy_that_does_not_start_is_skipped(sample, monkeypatch):
     main.write_text(main.read_text() + (
         "\nfrom pathlib import Path\n"
         "source = Path(reports.__file__).read_text()\n"
-        "assert source.count('dependencies=') == 2\n"
+        "assert source.count('dependencies=') == 3\n"
     ))
     monkeypatch.setattr(lab.random, "shuffle", lambda items: items.sort(key=lambda i: i[1].file, reverse=True))
     state = create_lab(sample, PYTHON, None)

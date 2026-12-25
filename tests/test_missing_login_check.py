@@ -7,7 +7,7 @@ from plab.errors import LabError
 from plab.recipes import RECIPES
 from plab.recipes.base import Candidate
 
-SAMPLE_APP = Path(__file__).parent.parent / "sample_app"
+SAMPLE_APP = Path(__file__).parent.parent / "sample_apps/shop"
 RECIPE = RECIPES["missing-login-check"]
 
 HEADER = """\
@@ -42,6 +42,7 @@ def test_finds_sample_app_routes():
     assert found == {
         ("app/routers/reports.py", "report_summary", "get", "decorator"),
         ("app/routers/reports.py", "export_report", "get", "decorator"),
+        ("app/routers/reports.py", "top_items", "get", "decorator"),
         ("app/routers/admin.py", "read_audit_log", "get", "decorator"),
     }
 

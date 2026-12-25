@@ -16,7 +16,7 @@ def test_trial_continues_after_one_failure(sample, tmp_path, home):
     assert set(worked) == {"project", "candidates", "valid", "rejected", "error", "error_message"}
     assert (failed["project"], failed["error"], failed["valid"]) == ("empty", "no_matching_code", 0)
     assert failed["error_message"]
-    assert worked["error"] is None and worked["candidates"] == 3 and worked["valid"] == 3
+    assert worked["error"] is None and worked["candidates"] == worked["valid"] == 4
     assert worked["rejected"] == {}
     assert str(tmp_path) not in json.dumps(output)
     assert files_in(home) == []
@@ -40,5 +40,5 @@ def test_trial_counts_rejections(sample):
     )
     _, output = command("trial", sample, "--python", PYTHON)
     [result] = output["projects"]
-    assert (result["candidates"], result["valid"], result["error"]) == (4, 2, None)
+    assert (result["candidates"], result["valid"], result["error"]) == (5, 3, None)
     assert result["rejected"] == {"original_unprotected": 1, "project_tests_catch_bug": 1}

@@ -25,3 +25,8 @@ def test_admin_reads_audit_log():
 
 def test_health_is_public():
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_user_sees_top_items():
+    items = client.get("/reports/top-items", headers=ALICE).json()
+    assert [i["item"] for i in items] == ["Monitor", "Keyboard"]

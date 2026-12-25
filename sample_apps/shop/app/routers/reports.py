@@ -23,6 +23,13 @@ def export_report():
     return "\n".join(lines)
 
 
+@router.get("/top-items", dependencies=[Depends(require_user)])
+def top_items(limit: int = 2):
+    ranked = sorted(ORDERS, key=_order_total, reverse=True)
+    best = ranked[:limit]
+    return best
+
+
 def _order_total(order: dict) -> int:
     total = order["total"]
     return total

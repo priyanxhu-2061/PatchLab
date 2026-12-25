@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-SAMPLE_APP = Path(__file__).parent.parent / "sample_app"
+SAMPLE_APP = Path(__file__).parent.parent / "sample_apps/shop"
 # The development environment has FastAPI, so it stands in for the project's own .venv.
 PYTHON = Path(sys.executable)
 

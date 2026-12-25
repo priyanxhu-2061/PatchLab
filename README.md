@@ -203,7 +203,7 @@ scripts/plab/runner.py      safe environment, route checks and project tests
 scripts/plab/lab.py         lab creation and trial
 scripts/plab/store.py       lab state and answers
 scripts/plab/recipes/       one file per bug
-sample_app/                 small FastAPI shop with its own tests
+sample_apps/                shop, clinic and school, each with its own tests
 tests/                      PatchLab's tests
 ```
 
@@ -211,7 +211,7 @@ tests/                      PatchLab's tests
 
 ```bash
 python -m venv .venv
-.venv/bin/python -m pip install -r sample_app/requirements.txt pytest-xdist
+.venv/bin/python -m pip install -r sample_apps/requirements.txt pytest-xdist
 .venv/bin/python -m pytest -n auto
 ```
 

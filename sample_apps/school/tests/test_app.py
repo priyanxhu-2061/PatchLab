@@ -1,0 +1,33 @@
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
+TEACHER = {"X-Token": "teacher-token"}
+
+
+def test_teacher_lists_students_of_one_year():
+    students = client.get("/students?year=10", headers=TEACHER).json()
+    assert [s["name"] for s in students] == ["Maya"]
+
+
+def test_attendance_report():
+    report = client.get("/students/attendance", headers=TEACHER).json()
+    assert report == {"present": 2, "absent": 1}
+
+
+def test_grade_summary():
+    assert client.get("/grades/summary", headers=TEACHER).json() == {"math": 80, "art": 85}
+
+
+def test_teacher_sees_grades_of_own_subject():
+    grades = client.get("/grades/my-subject", headers=TEACHER).json()
+    assert {g["subject"] for g in grades} == {"math"}
+
+
+def test_staff_contacts():
+    contacts = client.get("/staff/contacts", headers=TEACHER).json()
+    assert contacts["Om"] == "555-0102"
+
+
+def test_notices_are_public():
+    assert client.get("/notices").status_code == 200
