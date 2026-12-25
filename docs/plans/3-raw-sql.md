@@ -85,12 +85,12 @@ scripts/plab/recipes/{base,missing_login_check,missing_owner_check}.py, scripts/
 }
 ```
 
-- [ ] **Step 1:** Write failing tests, run for each app:
+- [x] **Step 1:** Write failing tests, run for each app:
   - `test_lookups_match_the_app`: for each of the 3 entries, `plain` and `apostrophe` give 200 with the headers, and `plain` gives 401 without them.
   - `test_lookup_routes_fit_no_older_recipe`: the login recipe still finds 4 candidates and the owner recipe still finds 3.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Add the databases, routes and `lookups.json`. In each app's own tests, check that a user finds their plain record and gets 404 for someone else's. Do not test the apostrophe there: that test would catch the bug, so the route could not be used for a lab.
-- [ ] **Step 4:** Run all tests. Expected: pass, including the clean scan. Commit: `add a small database to the sample apps`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Add the databases, routes and `lookups.json`. In each app's own tests, check that a user finds their plain record and gets 404 for someone else's. Do not test the apostrophe there: that test would catch the bug, so the route could not be used for a lab.
+- [x] **Step 4:** Run all tests. Expected: pass, including the clean scan. Commit: `add a small database to the sample apps`.
 
 ---
 
@@ -144,7 +144,7 @@ The recipe is not added to `RECIPES` until Task 3, so every commit passes all te
 
 The exception in `still_works` is needed because the bug itself breaks names with an apostrophe. While the hole is open, `check` must say `not_fixed`, not `app_broken`.
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
 
 | Test name | Input | Expected |
 | --- | --- | --- |
@@ -156,9 +156,9 @@ The exception in `still_works` is needed because the bug itself breaks names wit
 | `test_skips_other_routes` | an `int` parameter, two `execute` calls, POST, a query that is already an f-string | no candidate |
 | `test_rules` | all five rows under "Facts already checked", and `(401, 200, 200, 500, 500)` | as in the table; the last is neither safe nor open |
 
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement with `ast` and `byte_range`.
-- [ ] **Step 4:** Run the tests. Expected: all pass. Commit: `add raw SQL query recipe`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement with `ast` and `byte_range`.
+- [x] **Step 4:** Run the tests. Expected: all pass. Commit: `add raw SQL query recipe`.
 
 ---
 
@@ -172,15 +172,15 @@ The exception in `still_works` is needed because the bug itself breaks names wit
 - `Recipe` gets `broken_message: str`, which `_grade` uses when `still_works` is false. The owner recipe takes over the sentence that is now in `lab.py`. The login recipe has an empty one, because its `still_works` is always true.
 - The `no_matching_code` message no longer says "login check": `PatchLab found no GET route with a security check that it knows how to remove.`
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - `test_every_route_makes_a_valid_lab`: now 10 candidates per app, all valid.
   - `test_medium_briefing_matches_the_bug`: for both medium recipes, `start --recipe ID` returns that recipe's briefing.
   - `test_medium_can_choose_either_bug`: with `random.shuffle` replaced so that each order is tried, `--level medium` makes both kinds of lab.
   - `test_lookups_are_not_in_the_lab`: no lab file and no output of `start`, `hint` or `check` contains `lookups.json` or a lookup address.
   - For a raw-SQL lab: `test_parameters_pass`, `test_unchanged_query_is_not_fixed`, `test_refusing_a_keyword_is_not_fixed`, `test_refusing_quotes_is_app_broken`, `test_doubled_quotes_pass`, `test_review_explains_parameters`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement. In existing tests that need the owner bug, replace `level="medium"` with `recipe_id="missing-owner-check"`, because the level no longer decides the bug.
-- [ ] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add raw SQL labs`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement. In existing tests that need the owner bug, replace `level="medium"` with `recipe_id="missing-owner-check"`, because the level no longer decides the bug.
+- [x] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add raw SQL labs`.
 
 ---
 
@@ -189,9 +189,9 @@ The exception in `still_works` is needed because the bug itself breaks names wit
 **Files:**
 - Modify: `.claude-plugin/plugin.json`, `README.md`, `DESIGN.md`
 
-- [ ] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one raw-SQL lab: start, three hints, a fix that refuses quotes, a fix that refuses a keyword, a correct fix, review.
-- [ ] **Step 2:** Update the README: the bug table, 30 labs instead of 21, how this bug is tested, and the limits below. Update the bug catalogue and Known limits in `DESIGN.md`. Set the version to `0.3.0`.
-- [ ] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.3.0`.
+- [x] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one raw-SQL lab: start, three hints, a fix that refuses quotes, a fix that refuses a keyword, a correct fix, review.
+- [x] **Step 2:** Update the README: the bug table, 30 labs instead of 21, how this bug is tested, and the limits below. Update the bug catalogue and Known limits in `DESIGN.md`. Set the version to `0.3.0`.
+- [x] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.3.0`.
 
 ## Known limits of this plan
 

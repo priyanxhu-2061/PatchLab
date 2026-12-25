@@ -68,7 +68,7 @@ Each lab removes or weakens a protection that already exists in the code. PatchL
 | Easy | Error messages reveal internal details | Safe error handling |
 | Easy | A login check is missing on one route (0.1.0) | Authentication on every route |
 | Medium | A user can open another user’s record (0.2.0) | Ownership checks |
-| Medium | A database query is built from raw text | Parameterized queries |
+| Medium | A database query is built from raw text (0.3.0) | Parameterized queries |
 | Hard | A user can set a field such as `role` | Allowlisting input fields |
 | Hard | An expired login token is still accepted | Token validation |
 
@@ -117,13 +117,14 @@ A lab is valid only when its security test passes on the original code, fails af
 1. Build the sample app and one easy lab.
 2. Try that lab on three real FastAPI projects. Done: 0 of 3 fit, so sample apps come first.
 3. Add the clinic and school apps.
-4. Finish the commands and release 0.1.0 with one bug, then add the other five. Done so far: 0.2.0 adds the missing owner check.
+4. Finish the commands and release 0.1.0 with one bug, then add the other five. Done so far: 0.2.0 adds the missing owner check, and 0.3.0 adds the raw SQL query.
 5. Test with students, fix problems and submit it to the plugin directory.
 
 ## Known limits
 
-- Version 0.2.0 has two bug types, and its labs use GET routes in FastAPI projects.
-- Medium labs use only the sample apps, because PatchLab cannot know two real users and their records in someone’s own project.
+- Version 0.3.0 has three bug types, and its labs use GET routes in FastAPI projects.
+- Medium labs use only the sample apps, because PatchLab cannot know the users and records in someone’s own project.
+- Raw SQL labs are graded with two attacks. A filter written to stop exactly these two would pass.
 - A project needs a working Python environment. The sample apps do not need one of yours, because PatchLab sets it up once.
 - The sample apps are public, so a student could compare a lab with the original. Harmless edits make this harder, not impossible.
 - Tests can misjudge an unusual fix. Projects without their own tests get “needs review” instead of an automatic pass.
