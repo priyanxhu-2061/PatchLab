@@ -66,8 +66,9 @@ def probe(request):
         )
     ]
     replies = [(0, False) for _ in request["visits"]]
-    if len(matches) == 1:
-        url = re.sub(r"\{[^}]*\}", "1", matches[0])
+    # The bug can be outside a route, in a login function. Then every visit has its own URL.
+    if len(matches) == 1 or all(visit["url"] for visit in request["visits"]):
+        url = re.sub(r"\{[^}]*\}", "1", matches[0]) if len(matches) == 1 else ""
         # Not used as a context manager, so the app's startup code does not run.
         client = TestClient(app, raise_server_exceptions=False, follow_redirects=False)
         replies = []

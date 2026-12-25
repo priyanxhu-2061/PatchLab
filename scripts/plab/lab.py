@@ -347,7 +347,7 @@ def _grade(state: LabState, answer: Answer) -> tuple[str, str]:
                 raise
             # An error message can quote the student's code, which may name the planted route.
             names = (answer.candidate.function, answer.path, Path(answer.candidate.file).name)
-            if any(name in error.message for name in names):
+            if any(name and name in error.message for name in names):
                 return "app_broken", "The app does not start. Run it to see the error."
             return "app_broken", error.message
     if not answer.original_routes <= result.routes:

@@ -108,6 +108,23 @@ def remove_item(source: bytes, items: list[tuple[ast.AST, ast.AST]], index: int)
     return source[:start(index)] + rest
 
 
+def last_condition(test: ast.expr) -> ast.expr:
+    """The last part of an `or`, or the whole condition."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        return test.values[-1]
+    return test
+
+
+def remove_condition(source: bytes, check: ast.If) -> bytes:
+    """Remove the last part of an `or`, or else the whole `if` with its lines."""
+    if isinstance(check.test, ast.BoolOp):
+        kept, removed = check.test.values[-2:]
+        start, end = byte_range(source, kept)[1], byte_range(source, removed)[1]
+        return source[:start] + source[end:]
+    lines = source.splitlines(keepends=True)
+    return b"".join(lines[:check.lineno - 1] + lines[check.end_lineno:])
+
+
 def fingerprint(root: Path) -> str:
     digest = hashlib.sha256()
     for path, file in sorted((f.relative_to(root).as_posix(), f) for f in project_files(root)):

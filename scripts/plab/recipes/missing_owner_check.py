@@ -10,7 +10,7 @@ from plab.login import (
     parameters_of,
 )
 from plab.recipes.base import Candidate, Reply, Visit, status_of
-from plab.workspace import byte_range, parse_project
+from plab.workspace import last_condition, parse_project, remove_condition
 
 # Test users and their records. This file stays outside the apps, so no lab contains it.
 VISITORS = Path(__file__).parents[3] / "sample_apps" / "visitors.json"
@@ -72,7 +72,7 @@ class MissingOwnerCheck:
                 if (function.name, function.lineno) == (candidate.function, candidate.line):
                     [user] = _login_parameters(function, {candidate.check})
                     [check] = _owner_checks(function, user)
-                    planted = _remove(source, check)
+                    planted = remove_condition(source, check)
                     ast.parse(planted)
                     return planted
         except (SyntaxError, ValueError):
@@ -120,14 +120,8 @@ def _owner_checks(function: FunctionNode, user: str) -> list[ast.If]:
     return [
         node for node in ast.walk(function)
         if isinstance(node, ast.If) and not node.orelse and len(node.body) == 1
-        and _is_refusal(node.body[0]) and _compares_owner(_last_condition(node.test), user)
+        and _is_refusal(node.body[0]) and _compares_owner(last_condition(node.test), user)
     ]
-
-
-def _last_condition(test: ast.expr) -> ast.expr:
-    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
-        return test.values[-1]
-    return test
 
 
 def _compares_owner(test: ast.expr, user: str) -> bool:
@@ -152,12 +146,3 @@ def _is_refusal(node: ast.stmt) -> bool:
     if isinstance(status, ast.Constant):
         return status.value in REFUSED
     return last_name(status) in REFUSED_NAMES
-
-
-def _remove(source: bytes, check: ast.If) -> bytes:
-    if isinstance(check.test, ast.BoolOp):
-        kept, removed = check.test.values[-2:]
-        start, end = byte_range(source, kept)[1], byte_range(source, removed)[1]
-        return source[:start] + source[end:]
-    lines = source.splitlines(keepends=True)
-    return b"".join(lines[:check.lineno - 1] + lines[check.end_lineno:])

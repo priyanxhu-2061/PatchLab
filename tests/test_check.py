@@ -87,6 +87,17 @@ def test_state_from_first_release_is_readable(folder, home):
     assert check()["verdict"] == "not_fixed"
 
 
+def test_error_message_is_shown_without_a_path(folder, home):
+    file = home / "answers/lab-1/answer.json"
+    answer = json.loads(file.read_text())
+    file.write_text(json.dumps({**answer, "path": ""}))
+    main = folder / "app/main.py"
+    main.write_text("import missing_module\n" + main.read_text())
+    result = check()
+    assert result["verdict"] == "app_broken"
+    assert "missing_module" in result["app_message"]
+
+
 def test_correct_fix_passes(folder):
     edit(folder, PLANTED, FIXED)
     result = check()

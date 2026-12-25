@@ -295,3 +295,17 @@ def test_project_without_tests(tmp_path, scratch):
     assert run_project_tests(PYTHON, root, scratch).state == "none"
     (root / "test_empty.py").write_text("x = 1\n")
     assert run_project_tests(PYTHON, root, scratch).state == "none"
+
+
+def test_probe_without_route_function(tmp_path, scratch):
+    root = write_app(tmp_path / "p", "app = FastAPI()\n@app.get('/a')\ndef a(): return 1\n")
+    helper = Candidate("main.py", "helper", "get", 1, "", "")
+    result = probe(PYTHON, root, helper, scratch, (Visit({}, "/a"), Visit({}, "/missing")))
+    assert statuses(result) == (200, 404) and result.path == ""
+
+
+def test_missing_route_is_still_noticed(tmp_path, scratch):
+    root = write_app(tmp_path / "p", "app = FastAPI()\n@app.get('/a')\ndef a(): return 1\n")
+    helper = Candidate("main.py", "helper", "get", 1, "", "")
+    result = probe(PYTHON, root, helper, scratch, (Visit({}, "/a"), Visit({})))
+    assert statuses(result) == (0, 0)
