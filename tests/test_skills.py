@@ -39,3 +39,11 @@ def test_scan_is_careful():
     front, body = read("scan")
     assert front["argument-hint"] == '"[project folder]"'
     assert "possible problem" in body and "permission" in body
+
+
+def test_icon_fits_the_plugin_directory():
+    # The directory takes a square PNG of 512 to 2048 px on each side, under 2 MB.
+    data = (Path(__file__).parents[1] / ".claude-plugin/icon.png").read_bytes()
+    width, height = (int.from_bytes(data[i:i + 4], "big") for i in (16, 20))
+    assert data.startswith(b"\x89PNG") and 512 <= width == height <= 2048
+    assert len(data) < 2_000_000

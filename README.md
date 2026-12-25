@@ -1,5 +1,7 @@
 # PatchLab
 
+<img src=".claude-plugin/icon.png" alt="PatchLab icon: a bug with a plaster on its back" width="128">
+
 PatchLab is a Claude Code plugin for practicing secure coding. It copies a small FastAPI app, plants
 one realistic security bug in the copy, and coaches you to find it, fix it and prove the fix with
 tests. You can practice on three bundled sample apps or on your own project, which is never edited.
