@@ -47,7 +47,7 @@ If the `/patchlab` commands do not appear, close Claude Code and start it again.
 Three rules make the test fair:
 
 - Do not ask Claude to find or fix the bug.
-- Do not look at the PatchLab repository or its README while you work.
+- Do not open other pages of the PatchLab repository until you finish. Some of them name the bug.
 - Do not ask the person who invited you for help. If you cannot continue, stop and write down where.
 
 ## Afterwards

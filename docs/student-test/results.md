@@ -7,13 +7,13 @@
 ## How to run the test
 
 1. Ask three people who have written some Python and have not seen PatchLab. Include at least one Windows user and one Mac user, because PatchLab has not been tested on a Mac.
-2. Send each person this link and nothing else: `https://github.com/priyanxhu-2061/PatchLab/tree/main/docs/student-test`
+2. Send each person this link and nothing else: `https://github.com/priyanxhu-2061/PatchLab/blob/main/docs/student-test/README.md`
 3. Do not help. If you have to, write down why, and count that student as not finished.
 4. Copy the answers into the table. Use S1, S2 and S3, not names, because this file is public.
 
 ## Results
 
-"Finished alone" means that the student passed, without help and without Claude giving the answer. "Understood" means that answers 10 and 11 describe a missing login check and a sensible way to prevent it.
+"Finished alone" means that the student passed, without help and without Claude giving the answer. "Understood" means that answers 10 and 11 match the bug and the prevention that `/patchlab:review` shows for an easy lab in the shop app.
 
 | Student | System | Version | Installed first time | Finished alone | Minutes | Hints | Checks | Understood | Difficulty | Biggest problem |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
