@@ -70,3 +70,15 @@ def test_this_year_works_and_old_years_fail_politely():
 def test_returns_lists_only_own_records():
     found = client.get("/returns/2026", headers=ALICE).json()
     assert [record["name"] for record in found] == ["Charger"]
+
+
+def test_user_changes_own_pages():
+    for path, change, staff_fields in [
+        ("/profile", {"city": "Tansen"}, {"role", "credit"}),
+        ("/subscription", {"box_size": "family-size"}, {"price", "free_months"}),
+        ("/seller-page", {"headline": "Repaired radios"}, {"verified", "commission"}),
+    ]:
+        assert client.patch(path, json=change, headers=ALICE).status_code == 200
+        page = client.get(path, headers=ALICE).json()
+        assert change.items() <= page.items()
+        assert staff_fields <= page.keys()

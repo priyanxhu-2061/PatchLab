@@ -37,6 +37,40 @@ REFERRALS = [
     {"id": 2, "doctor": "Dev", "to": "Heart clinic"},
 ]
 
+# One page of each kind for every user.
+STAFF_PROFILES = {
+    "Dev": {
+        "phone": "555-0144", "languages": "Nepali",
+        "role": "doctor", "licence_checked": False,
+    },
+    "Mira": {
+        "phone": "555-0144", "languages": "Nepali",
+        "role": "doctor", "licence_checked": False,
+    },
+}
+
+SHIFT_REQUESTS = {
+    "Dev": {
+        "day": "Monday", "reason": "",
+        "approved": False, "extra_pay": 0,
+    },
+    "Mira": {
+        "day": "Monday", "reason": "",
+        "approved": False, "extra_pay": 0,
+    },
+}
+
+ROOM_BOOKINGS = {
+    "Dev": {
+        "room": "Room 2", "purpose": "",
+        "confirmed": False, "priority": 1,
+    },
+    "Mira": {
+        "room": "Room 2", "purpose": "",
+        "confirmed": False, "priority": 1,
+    },
+}
+
 
 def find_record(records: list[dict], record_id: int) -> dict | None:
     for record in records:

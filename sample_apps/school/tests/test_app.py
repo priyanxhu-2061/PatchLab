@@ -64,3 +64,15 @@ def test_this_year_works_and_old_years_fail_politely():
 def test_exams_lists_only_own_records():
     found = client.get("/exams/2026", headers=STUDENT).json()
     assert [record["name"] for record in found] == ["Algebra"]
+
+
+def test_user_changes_own_pages():
+    for path, change, staff_fields in [
+        ("/account", {"nickname": "Rocket"}, {"role", "fee_discount"}),
+        ("/homework", {"title": "My mountain"}, {"score", "marked_by"}),
+        ("/club-request", {"club": "Robotics"}, {"approved", "leader"}),
+    ]:
+        assert client.patch(path, json=change, headers=STUDENT).status_code == 200
+        page = client.get(path, headers=STUDENT).json()
+        assert change.items() <= page.items()
+        assert staff_fields <= page.keys()

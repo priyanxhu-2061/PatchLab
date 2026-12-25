@@ -23,6 +23,40 @@ ADDRESSES = [
     {"id": 2, "owner": "bob", "city": "Lalitpur"},
 ]
 
+# One page of each kind for every user.
+PROFILES = {
+    "alice": {
+        "city": "Pokhara", "phone": "555-0101",
+        "role": "customer", "credit": 200,
+    },
+    "bob": {
+        "city": "Pokhara", "phone": "555-0101",
+        "role": "customer", "credit": 200,
+    },
+}
+
+SUBSCRIPTIONS = {
+    "alice": {
+        "box_size": "small", "note": "",
+        "price": 900, "free_months": 0,
+    },
+    "bob": {
+        "box_size": "small", "note": "",
+        "price": 900, "free_months": 0,
+    },
+}
+
+SELLER_PAGES = {
+    "alice": {
+        "headline": "Old keyboards", "about": "",
+        "verified": False, "commission": 12,
+    },
+    "bob": {
+        "headline": "Old keyboards", "about": "",
+        "verified": False, "commission": 12,
+    },
+}
+
 
 def find_record(records: list[dict], record_id: int) -> dict | None:
     for record in records:

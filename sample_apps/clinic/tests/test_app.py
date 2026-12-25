@@ -65,3 +65,15 @@ def test_this_year_works_and_old_years_fail_politely():
 def test_visits_lists_only_own_records():
     found = client.get("/visits/2026", headers=DOCTOR).json()
     assert [record["name"] for record in found] == ["Check-up"]
+
+
+def test_user_changes_own_pages():
+    for path, change, staff_fields in [
+        ("/staff-profile", {"phone": "555-9876"}, {"role", "licence_checked"}),
+        ("/shift-request", {"day": "Saturday"}, {"approved", "extra_pay"}),
+        ("/room-booking", {"room": "Room 14"}, {"confirmed", "priority"}),
+    ]:
+        assert client.patch(path, json=change, headers=DOCTOR).status_code == 200
+        page = client.get(path, headers=DOCTOR).json()
+        assert change.items() <= page.items()
+        assert staff_fields <= page.keys()

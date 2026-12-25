@@ -1,0 +1,197 @@
+{
+  "shop": {
+    "update_profile": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "path": "/profile",
+      "change": {
+        "city": "Tansen"
+      },
+      "saved": [
+        "Tansen"
+      ],
+      "attack": {
+        "city": "Tansen",
+        "role": "admin",
+        "credit": 987654
+      },
+      "stolen": [
+        "\"role\":\"admin\"",
+        "987654"
+      ]
+    },
+    "update_subscription": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "path": "/subscription",
+      "change": {
+        "box_size": "family-size"
+      },
+      "saved": [
+        "family-size"
+      ],
+      "attack": {
+        "box_size": "family-size",
+        "price": 7,
+        "free_months": 77123
+      },
+      "stolen": [
+        "\"price\":7,",
+        "77123"
+      ]
+    },
+    "update_seller_page": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "path": "/seller-page",
+      "change": {
+        "headline": "Repaired radios"
+      },
+      "saved": [
+        "Repaired radios"
+      ],
+      "attack": {
+        "headline": "Repaired radios",
+        "verified": true,
+        "commission": -55123
+      },
+      "stolen": [
+        "\"verified\":true",
+        "-55123"
+      ]
+    }
+  },
+  "clinic": {
+    "update_staff_profile": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "path": "/staff-profile",
+      "change": {
+        "phone": "555-9876"
+      },
+      "saved": [
+        "555-9876"
+      ],
+      "attack": {
+        "phone": "555-9876",
+        "role": "owner",
+        "licence_checked": true
+      },
+      "stolen": [
+        "\"role\":\"owner\"",
+        "\"licence_checked\":true"
+      ]
+    },
+    "update_shift_request": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "path": "/shift-request",
+      "change": {
+        "day": "Saturday"
+      },
+      "saved": [
+        "Saturday"
+      ],
+      "attack": {
+        "day": "Saturday",
+        "approved": true,
+        "extra_pay": 987654
+      },
+      "stolen": [
+        "\"approved\":true",
+        "987654"
+      ]
+    },
+    "update_room_booking": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "path": "/room-booking",
+      "change": {
+        "room": "Room 14"
+      },
+      "saved": [
+        "Room 14"
+      ],
+      "attack": {
+        "room": "Room 14",
+        "confirmed": true,
+        "priority": 987654
+      },
+      "stolen": [
+        "\"confirmed\":true",
+        "987654"
+      ]
+    }
+  },
+  "school": {
+    "update_account": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "path": "/account",
+      "change": {
+        "nickname": "Rocket"
+      },
+      "saved": [
+        "Rocket"
+      ],
+      "attack": {
+        "nickname": "Rocket",
+        "role": "teacher",
+        "fee_discount": 987654
+      },
+      "stolen": [
+        "\"role\":\"teacher\"",
+        "987654"
+      ]
+    },
+    "update_homework": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "path": "/homework",
+      "change": {
+        "title": "My mountain"
+      },
+      "saved": [
+        "My mountain"
+      ],
+      "attack": {
+        "title": "My mountain",
+        "score": 987654,
+        "marked_by": "headteacher"
+      },
+      "stolen": [
+        "987654",
+        "\"marked_by\":\"headteacher\""
+      ]
+    },
+    "update_club_request": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "path": "/club-request",
+      "change": {
+        "club": "Robotics"
+      },
+      "saved": [
+        "Robotics"
+      ],
+      "attack": {
+        "club": "Robotics",
+        "approved": true,
+        "leader": true
+      },
+      "stolen": [
+        "\"approved\":true",
+        "\"leader\":true"
+      ]
+    }
+  }
+}

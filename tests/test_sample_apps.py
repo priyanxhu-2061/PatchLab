@@ -131,3 +131,46 @@ def test_failing_routes_fit_no_older_recipe(name):
     assert (SAMPLE_APPS[name] / "app/partner.py").is_file()
     older = ("missing-login-check", "missing-owner-check", "raw-sql-query")
     assert [len(RECIPES[recipe].find(SAMPLE_APPS[name])) for recipe in older] == [4, 3, 3]
+
+
+def changes_of(name):
+    return json.loads((SAMPLE_APPS[name].parent / "changes.json").read_text())[name]
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_changes_match_the_app(name, scratch):
+    changes = changes_of(name)
+    assert len(changes) == 3
+    code = (
+        "import json, sys\nfrom fastapi.testclient import TestClient\nfrom app.main import app\n"
+        "c = TestClient(app)\nresults = []\n"
+        "for x in json.loads(sys.argv[1]).values():\n"
+        "    def shows(words):\n"
+        "        text = c.get(x['path'], headers=x['headers']).text.lower()\n"
+        "        return [word.lower() in text for word in words]\n"
+        "    def send(body, headers):\n"
+        "        return c.patch(x['path'], json=body, headers=headers).status_code\n"
+        "    results.append([any(shows(x['saved'] + x['stolen'])), send(x['change'], {}),"
+        " send(x['change'], x['headers']), all(shows(x['saved'])),"
+        " send(x['attack'], x['headers']), any(shows(x['stolen']))])\n"
+        "print(json.dumps(results))\n"
+    )
+    process = subprocess.run(
+        [str(PYTHON), "-W", "ignore", "-c", code, json.dumps(changes)],
+        cwd=SAMPLE_APPS[name], env=safe_env(SAMPLE_APPS[name], scratch),
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(process.stdout) == [[False, 401, 200, True, 200, False]] * 3
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_attack_covers_every_protected_field(name):
+    for change in changes_of(name).values():
+        assert len(change["attack"].keys() - change["change"].keys()) == len(change["stolen"]) == 2
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_change_routes_fit_no_older_recipe(name):
+    assert (SAMPLE_APPS[name] / "app/routers/pages.py").is_file()
+    older = ("missing-login-check", "missing-owner-check", "raw-sql-query", "leaking-error")
+    assert [len(RECIPES[recipe].find(SAMPLE_APPS[name])) for recipe in older] == [4, 3, 3, 3]

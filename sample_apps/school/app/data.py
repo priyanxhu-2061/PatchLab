@@ -38,6 +38,40 @@ MESSAGES = [
     {"id": 2, "student_id": 1, "text": "Well done on the test"},
 ]
 
+# One page of each kind for every user.
+ACCOUNTS = {
+    "Sunil": {
+        "nickname": "Sun", "hobby": "",
+        "role": "student", "fee_discount": 0,
+    },
+    "Maya": {
+        "nickname": "Sun", "hobby": "",
+        "role": "student", "fee_discount": 0,
+    },
+}
+
+HOMEWORKS = {
+    "Sunil": {
+        "title": "My river", "answer": "",
+        "score": 0, "marked_by": "nobody",
+    },
+    "Maya": {
+        "title": "My river", "answer": "",
+        "score": 0, "marked_by": "nobody",
+    },
+}
+
+CLUB_REQUESTS = {
+    "Sunil": {
+        "club": "Chess", "reason": "",
+        "approved": False, "leader": False,
+    },
+    "Maya": {
+        "club": "Chess", "reason": "",
+        "approved": False, "leader": False,
+    },
+}
+
 
 def find_record(records: list[dict], record_id: int) -> dict | None:
     for record in records:
