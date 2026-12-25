@@ -1,0 +1,4 @@
+from plab.recipes.base import Recipe
+from plab.recipes.missing_login_check import MissingLoginCheck
+
+RECIPES: dict[str, Recipe] = {recipe.id: recipe for recipe in [MissingLoginCheck()]}
