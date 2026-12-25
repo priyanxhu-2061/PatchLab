@@ -30,6 +30,10 @@ def start(options: argparse.Namespace) -> dict:
     }
 
 
+def trial(options: argparse.Namespace) -> dict:
+    return {"projects": lab.trial(options.projects, options.python)}
+
+
 def parse(arguments: list[str]) -> argparse.Namespace:
     parser = Parser(prog="patchlab")
     commands = parser.add_subparsers(required=True, dest="command")
@@ -42,6 +46,11 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     command.add_argument("--setup", action="store_true", help="install the sample app's packages")
     command.add_argument("--python", type=Path, help="the project's Python, if not in .venv")
     command.add_argument("--recipe", help="bug to plant")
+
+    command = commands.add_parser("trial", help="test projects without keeping a lab")
+    command.set_defaults(run=trial)
+    command.add_argument("projects", type=Path, nargs="+", metavar="PATH")
+    command.add_argument("--python", type=Path, help="Python for all projects, if not in .venv")
     return parser.parse_args(arguments)
 
 

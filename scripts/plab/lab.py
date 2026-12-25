@@ -1,4 +1,4 @@
-"""Create labs."""
+"""Create labs, and try out projects without keeping a lab."""
 
 import ast
 import random
@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -162,6 +163,44 @@ def create_lab(project: Path, python: Path | None, recipe_id: str | None) -> Lab
         if lab_id:
             store.delete_lab(lab_id)
         raise
+
+
+def trial(projects: list[Path], python: Path | None = None) -> list[dict]:
+    """Test every matching route of each project. Keeps no labs and stops at no failure."""
+    return [_try_project(project, python) for project in projects]
+
+
+def _try_project(project: Path, python: Path | None) -> dict:
+    valid, rejected = 0, Counter()
+    result = {"project": project.absolute().name, "candidates": 0}
+    error, error_message = None, None
+    try:
+        project = _check_project(project)
+        python = find_python(project, python)
+        with _guarded(project) as scratch:
+            root = scratch / "copy"
+            copy_project(project, root)
+            candidates = _candidates(root, None)
+            result["candidates"] = len(candidates)
+            verifier = Verifier(root, python, scratch)
+            for recipe, candidate in candidates:
+                try:
+                    verifier.verify(recipe, candidate)
+                    valid += 1
+                except Rejected as reason:
+                    rejected[reason.args[0]] += 1
+                except LabError as problem:
+                    if problem.code != "original_unprotected":
+                        raise
+                    rejected[problem.code] += 1
+    except LabError as problem:
+        error, error_message = problem.code, problem.message
+    except Exception as problem:
+        error, error_message = "internal_error", type(problem).__name__
+    return {
+        **result, "valid": valid, "rejected": dict(rejected),
+        "error": error, "error_message": error_message,
+    }
 
 
 def _build(
