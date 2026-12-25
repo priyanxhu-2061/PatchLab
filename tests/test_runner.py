@@ -1,8 +1,11 @@
+import ast
+
 import pytest
 from conftest import PYTHON
 
 from plab import runner
 from plab.errors import LabError
+from plab.login import functions_in, get_route
 from plab.recipes import RECIPES
 from plab.recipes.base import Candidate, Reply, Visit
 from plab.runner import find_app, find_python, probe, run_project_tests, safe_env
@@ -73,17 +76,48 @@ def a(response: Response):
 """
 
 
-@pytest.mark.parametrize("hidden,leaked", [
+@pytest.mark.parametrize("words,found", [
     (("/srv/app",), True),
     (("other", "NO SUCH FILE"), True),
     (("table-orders",), True),
     (("other",), False),
     ((), False),
 ])
-def test_hidden_words(tmp_path, scratch, hidden, leaked):
+def test_words_in_answer(tmp_path, scratch, words, found):
     root = write_app(tmp_path / "p", LEAKY)
-    [reply] = probe(PYTHON, root, ANY, scratch, (Visit({}, "/a", hidden),)).replies
-    assert reply == Reply(200, leaked)
+    [reply] = probe(PYTHON, root, ANY, scratch, (Visit({}, "/a", words),)).replies
+    assert reply == Reply(200, found)
+
+
+NOTE = """
+from fastapi import Body
+app = FastAPI()
+notes = ["old"]
+@app.get("/a")
+def a():
+    return notes
+@app.patch("/a")
+def change(text: str = Body(embed=True)):
+    notes[0] = text
+"""
+CHANGE = Candidate("main.py", "change", "patch", 1, "", "")
+
+
+def test_visits_can_change_data(tmp_path, scratch):
+    root = write_app(tmp_path / "p", NOTE)
+    read = Visit({}, "/a", ("new",), method="get")
+    visits = read, Visit({}, "/a", body={"text": "new"}), read, Visit({}, "/a", body={})
+    expected = Reply(200), Reply(200), Reply(200, True), Reply(422)
+    assert probe(PYTHON, root, CHANGE, scratch, visits).replies == expected
+    # Each probe is a new process, so the change is gone.
+    assert probe(PYTHON, root, CHANGE, scratch, visits).replies == expected
+
+
+def test_get_route():
+    code = "@r.patch('/a')\ndef a(): pass\n@r.get('/b')\n@r.get('/c')\ndef b(): pass\n"
+    a, b = functions_in(ast.parse(code))
+    assert get_route(a, "patch") is not None and get_route(a) is None
+    assert get_route(b) is None
 
 
 def test_answer_text_is_not_returned(tmp_path, scratch, monkeypatch):

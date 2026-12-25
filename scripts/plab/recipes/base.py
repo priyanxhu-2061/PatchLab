@@ -9,7 +9,7 @@ class Candidate:
 
     file: str  # POSIX path relative to the project
     function: str
-    method: str  # "get"
+    method: str  # "get" or "patch"
     line: int
     form: str  # how the check is written; each recipe has its own names
     check: str  # what the bug is about, such as the login function; depends on the recipe
@@ -21,7 +21,9 @@ class Visit:
 
     headers: dict[str, str]
     url: str = ""  # empty: the route's own path, with 1 for every parameter
-    hidden: tuple[str, ...] = ()  # words that must not appear in the answer
+    words: tuple[str, ...] = ()  # to look for in the answer
+    method: str = ""  # empty: the route's own method
+    body: dict | None = None  # sent as JSON
 
 
 @dataclass(frozen=True)
@@ -29,7 +31,7 @@ class Reply:
     """What the route answered to one visit. The text of the answer is never kept."""
 
     status: int  # 0 if the route was not found
-    leaked: bool = False  # whether a hidden word was in the body or a header
+    found: bool = False  # whether one of the words was in the body or a header
 
 
 def status_of(reply: Reply) -> int:
@@ -55,7 +57,7 @@ class Recipe(Protocol):
     def plant(self, source: bytes, candidate: Candidate) -> bytes: ...
 
     def visits(self, candidate: Candidate, sample: str) -> tuple[Visit, ...]:
-        """The requests to send. `sample` is the sample app's name, or empty."""
+        """The requests to send, in order. `sample` is the sample app's name, or empty."""
 
     # The rest judge the replies to those visits.
 

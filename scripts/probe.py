@@ -73,11 +73,12 @@ def probe(request):
         replies = []
         for visit in request["visits"]:
             answer = client.request(
-                request["method"].upper(), visit["url"] or url, headers=visit["headers"]
+                (visit["method"] or request["method"]).upper(), visit["url"] or url,
+                headers=visit["headers"], json=visit["body"],
             )
             text = f"{answer.text} {answer.headers}".lower()
-            leaked = any(word.lower() in text for word in visit["hidden"])
-            replies.append((answer.status_code, leaked))
+            found = any(word.lower() in text for word in visit["words"])
+            replies.append((answer.status_code, found))
     return {
         "replies": replies, "routes": routes,
         "path": matches[0] if len(matches) == 1 else "",

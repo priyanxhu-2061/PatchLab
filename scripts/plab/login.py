@@ -64,11 +64,11 @@ def functions_in(tree: ast.AST) -> Iterator[FunctionNode]:
     return (n for n in ast.walk(tree) if isinstance(n, FunctionNode))
 
 
-def get_route(function: FunctionNode) -> ast.Call | None:
-    """The route decorator of a function that has exactly one, for GET."""
+def get_route(function: FunctionNode, method: str = "get") -> ast.Call | None:
+    """The route decorator of a function that has exactly one for this method."""
     routes = [
         d for d in function.decorator_list
-        if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "get"
+        if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == method
     ]
     return routes[0] if len(routes) == 1 else None
 

@@ -86,11 +86,11 @@ class LeakingError:
 
     def is_safe(self, replies: tuple[Reply, ...]) -> bool:
         without_login, _, failed = replies
-        return without_login.status in (401, 403) and not failed.leaked
+        return without_login.status in (401, 403) and not failed.found
 
     def is_open(self, replies: tuple[Reply, ...]) -> bool:
         without_login, _, failed = replies
-        return 200 <= without_login.status < 300 or failed.leaked
+        return 200 <= without_login.status < 300 or failed.found
 
     def still_works(self, replies: tuple[Reply, ...]) -> bool:
         _, ordinary, failed = replies

@@ -46,7 +46,7 @@ def test_finds_sample_app_routes(name, functions):
         without_login, works, fails = RECIPE.visits(candidate, name)
         assert not without_login.headers and works.headers == fails.headers != {}
         assert without_login.url == fails.url != works.url
-        assert fails.hidden and not without_login.hidden and not works.hidden
+        assert fails.words and not without_login.words and not works.words
         assert RECIPE.visits(candidate, "") == ()
 
 
