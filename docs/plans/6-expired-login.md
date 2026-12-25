@@ -91,12 +91,12 @@ scripts/plab/{runner,lab}.py, scripts/probe.py          probing without a route 
 }
 ```
 
-- [ ] **Step 1:** Write failing tests, run for each app:
+- [x] **Step 1:** Write failing tests, run for each app:
   - `test_sessions_match_the_app`: for each of the 3 logins, a token signed by the test with `key` gives 200 if it ends in 10 minutes and 401 if it ended 10 minutes ago. No token, a forged token, and a token of another kind give 401.
   - `test_session_routes_fit_no_older_recipe`: the older recipes still find 4, 3, 3, 3 and 3 candidates.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Add the files. In each app's own tests, check that a good token works, and that a missing and a forged token give 401. Do not test an expired token there: that test would catch the bug, so the function could not be used for a lab.
-- [ ] **Step 4:** Run all tests. Expected: pass, including the clean scan. Commit: `add logins that end to the sample apps`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Add the files. In each app's own tests, check that a good token works, and that a missing and a forged token give 401. Do not test an expired token there: that test would catch the bug, so the function could not be used for a lab.
+- [x] **Step 4:** Run all tests. Expected: pass, including the clean scan. Commit: `add logins that end to the sample apps`.
 
 ---
 
@@ -113,10 +113,10 @@ This changes no behavior for the five older bugs.
 - `_grade` ignores empty names when it looks for the answer in an error message.
 - `remove_condition(source: bytes, check: ast.If) -> bytes` and `last_condition(test: ast.expr) -> ast.expr` move from the owner recipe to `workspace.py`, because two recipes need them now.
 
-- [ ] **Step 1:** Write failing tests: `test_probe_without_route_function`, `test_missing_route_is_still_noticed` for a visit without a URL, and `test_error_message_is_shown_without_a_path`, in which an answer with an empty path and an app with a syntax error in another file still gives the helpful message.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run all tests. Expected: pass. Commit: `let the probe work without a route function`.
+- [x] **Step 1:** Write failing tests: `test_probe_without_route_function`, `test_missing_route_is_still_noticed` for a visit without a URL, and `test_error_message_is_shown_without_a_path`, in which an answer with an empty path and an app with a syntax error in another file still gives the helpful message.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run all tests. Expected: pass. Commit: `let the probe work without a route function`.
 
 ---
 
@@ -158,7 +158,7 @@ As before, the recipe joins `RECIPES` in the next task.
 | `is_open` | visit 1, 2 or 4 is 2xx |
 | `still_works` | visit 3 is 200 |
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
 
 | Test name | Input | Expected |
 | --- | --- | --- |
@@ -170,9 +170,9 @@ As before, the recipe joins `RECIPES` in the next task.
 | `test_clock_mistake_is_noticed` | the clock mistake in a lab copy, with `TZ=Asia/Kathmandu` | not safe. Skipped on Windows, which ignores this setting |
 | `test_rules` | every row under "Facts already checked", and all zeros | as described there |
 
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the tests. Expected: all pass. Commit: `add expired login recipe`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run the tests. Expected: all pass. Commit: `add expired login recipe`.
 
 ---
 
@@ -182,14 +182,14 @@ As before, the recipe joins `RECIPES` in the next task.
 - Modify: `scripts/plab/recipes/__init__.py`
 - Test: `tests/test_create_lab.py`, `tests/test_check.py`, `tests/test_sample_apps.py`
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - `test_every_route_makes_a_valid_lab`: now 19 candidates per app, all valid.
   - `test_level_can_choose_either_bug`, also for hard.
   - `test_requests_are_not_in_the_lab`, also for `sessions.json` and its paths.
   - For an expired-login lab: `test_time_check_passes`, `test_time_check_in_shared_function_passes`, `test_missing_time_check_is_not_fixed`, `test_reversed_time_check_is_app_broken`, `test_removed_signature_check_is_not_fixed`, `test_review_explains_expired_login`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement. The test that expects one briefing for `--level hard` now asks for its recipe.
-- [ ] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add expired login labs`.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement. The test that expects one briefing for `--level hard` now asks for its recipe.
+- [x] **Step 4:** Run all tests and `claude plugin validate . --strict`. Expected: pass. Commit: `add expired login labs`.
 
 ---
 
@@ -198,13 +198,14 @@ As before, the recipe joins `RECIPES` in the next task.
 **Files:**
 - Modify: `.claude-plugin/plugin.json`, `README.md`, `DESIGN.md`
 
-- [ ] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one expired-login lab: start, three hints, a reversed time check, a fix that breaks the signature check, a correct fix, review.
-- [ ] **Step 2:** Update the README: the bug table without "Planned", 57 labs instead of 48, how this bug is tested, and the limits below. Search the whole README for old counts. Update `DESIGN.md`: all six bugs are done. Set the version to `0.6.0`.
-- [ ] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.6.0`.
+- [x] **Step 1:** In Claude Code, with `claude --plugin-dir .`, complete one expired-login lab: start, three hints, a reversed time check, a fix that breaks the signature check, a correct fix, review.
+- [x] **Step 2:** Update the README: the bug table without "Planned", 57 labs instead of 48, how this bug is tested, and the limits below. Search the whole README for old counts. Update `DESIGN.md`: all six bugs are done. Set the version to `0.6.0`.
+- [x] **Step 3:** Run all tests on Python 3.10 and 3.13, push, and confirm that GitHub Actions passes on Windows and Ubuntu. Commit: `release 0.6.0`.
 
 ## Known limits of this plan
 
 - On a computer set to UTC, a fix that mixes local time and UTC passes, because the two are equal there.
+- A fix that breaks the signature check gets `app_broken` in practice, because the sample apps' own tests notice a forged login first. Without those tests it would be `not_fixed`.
 - PatchLab checks only that an old login is refused. It does not check logging out, or changing a stolen key.
 - `/patchlab:scan` does not look for this bug.
 

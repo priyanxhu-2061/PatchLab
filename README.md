@@ -68,9 +68,9 @@ The first lab with a sample app asks before it downloads FastAPI, httpx and pyte
 | Medium | An owner check is missing (A01:2025, CWE-639) | A user opened a record that belongs to someone else | Sample apps |
 | Medium | A database query is built from raw text (A05:2025, CWE-89) | Odd punctuation in a search returned a record that does not match | Sample apps |
 | Hard | A user can set protected fields such as `role` (A08:2025, CWE-915) | A user's page shows a value that only staff should set | Sample apps |
-| Hard | An expired login token is still accepted | | Planned |
+| Hard | An expired login is still accepted (A07:2025, CWE-613) | An old device still opens an account after its login should have ended | Sample apps |
 
-To choose a level, run `/patchlab:start shop medium`. If a level has two bugs, PatchLab chooses one.
+To choose a level, run `/patchlab:start shop medium`. Each level has two bugs, and PatchLab chooses one.
 Most bugs work only in the sample apps, because PatchLab must know their users and records, and how to
 make a route fail. Labs in your own project always use the missing login check.
 
@@ -82,7 +82,7 @@ make a route fail. Labs in your own project always use the missing login check.
 | `clinic` | A parameter with `Depends(...)` and `OAuth2PasswordBearer` |
 | `school` | A parameter with `Annotated[..., Depends(...)]` |
 
-Each app has four places for the missing login check and three for each other bug, so there are 48
+Each app has four places for the missing login check and three for each other bug, so there are 57
 different labs. The search routes use a small SQLite database that exists only in memory.
 
 ## Use your own project
@@ -149,6 +149,8 @@ Scan only code that you own or have permission to check.
      the app, such as a table name. It keeps only whether it found one, not the text of the answer.
    - Protected fields: it saves an ordinary change, then sends fields that only staff should set, and
      reads the page again after each. The changes exist only in memory and are gone after the check.
+   - Expired login: it signs in with a good login, a forged one and one that ended ten minutes ago.
+     It signs these with the sample app's demo key, and never uses a key from your own project.
 
 6. It plants the bug again in the first route that passes, and saves the answer in a separate folder.
 7. It takes the fingerprint again. If your project changed, it deletes the lab and tells you.
@@ -172,8 +174,8 @@ network access, so use only projects you trust.
 
 ## Limits
 
-- There are five bug types, for FastAPI projects only. The bugs are in GET routes, or in PATCH routes
-  for the protected fields.
+- There are six bug types, for FastAPI projects only. The bugs are in GET routes, PATCH routes and
+  login functions.
 - PatchLab refuses a project that contains a full remote database address, such as
   `postgresql://user@db.example.com/app`. It does not notice a host stored on its own, such as
   `DB_HOST = "db.example.com"`. Do not use a project whose code or tests can reach a live database.
@@ -191,6 +193,8 @@ network access, so use only projects you trust.
   of the app in other words would pass.
 - In protected field labs, a fix that lists the forbidden fields passes if the list is complete.
   `review` explains why a list of allowed fields is safer.
+- In expired login labs, a fix that mixes local time and UTC passes on a computer that is set to UTC,
+  because the two are the same there.
 - In raw SQL labs, `check` tries two attacks. A filter written to stop exactly these two would pass.
 - `/patchlab:scan` looks only for missing login checks, not for the other bugs.
 - When you use Claude in a lab, it may read the project's code. Do not use confidential projects.
@@ -293,6 +297,7 @@ More detail: [design](DESIGN.md), [first plan](PLAN.md),
 [owner check plan](docs/plans/2-record-owner.md), [raw SQL plan](docs/plans/3-raw-sql.md),
 [leaking error plan](docs/plans/4-leaking-errors.md),
 [protected field plan](docs/plans/5-protected-fields.md),
+[expired login plan](docs/plans/6-expired-login.md),
 [trial results](TRIAL.md),
 [student test](docs/student-test/README.md).
 

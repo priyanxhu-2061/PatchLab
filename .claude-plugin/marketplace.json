@@ -6,7 +6,7 @@
     {
       "name": "patchlab",
       "source": "./",
-      "description": "Practice finding and fixing security bugs in a safe copy of your own FastAPI project"
+      "description": "Practice finding and fixing security bugs in a sample app or a safe copy of your own FastAPI project"
     }
   ]
 }

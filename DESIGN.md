@@ -70,7 +70,7 @@ Each lab removes or weakens a protection that already exists in the code. PatchL
 | Medium | A user can open another user’s record (0.2.0) | Ownership checks |
 | Medium | A database query is built from raw text (0.3.0) | Parameterized queries |
 | Hard | A user can set a field such as `role` (0.5.0) | Allowlisting input fields |
-| Hard | An expired login token is still accepted | Token validation |
+| Hard | An expired login token is still accepted (0.6.0) | Token validation |
 
 ## Parts and safety rules
 
@@ -117,12 +117,12 @@ A lab is valid only when its security test passes on the original code, fails af
 1. Build the sample app and one easy lab.
 2. Try that lab on three real FastAPI projects. Done: 0 of 3 fit, so sample apps come first.
 3. Add the clinic and school apps.
-4. Finish the commands and release 0.1.0 with one bug, then add the other five. Done so far: 0.2.0 adds the missing owner check, 0.3.0 adds the raw SQL query, 0.4.0 adds the leaking error message, and 0.5.0 adds the unprotected field.
+4. Finish the commands and release 0.1.0 with one bug, then add the other five. Done: 0.2.0 adds the missing owner check, 0.3.0 adds the raw SQL query, 0.4.0 adds the leaking error message, 0.5.0 adds the unprotected field, and 0.6.0 adds the expired login.
 5. Test with students, fix problems and submit it to the plugin directory.
 
 ## Known limits
 
-- Version 0.5.0 has five bug types, in GET and PATCH routes of FastAPI projects.
+- Version 0.6.0 has six bug types, in GET routes, PATCH routes and login functions of FastAPI projects.
 - Labs in someone’s own project always use the missing login check. The other bugs use only the sample apps, because PatchLab cannot know the users and records in someone’s own project.
 - Leaking error labs are graded with a fixed list of words. A leak in other words would pass.
 - A fix for an unprotected field passes if it lists every forbidden field, although a list of allowed fields is safer.
