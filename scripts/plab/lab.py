@@ -166,9 +166,9 @@ def _choose_recipes(recipe_id: str | None, level: str | None, sample: str) -> li
     if not sample and all(recipe.needs_sample for recipe in recipes):
         raise LabError(
             "level_needs_sample",
-            f"Labs at the level {recipes[0].level} work only in the sample apps, because PatchLab "
-            "needs known users and records. Choose shop, clinic or school, or use the "
-            "level easy for your own project.",
+            "This kind of lab works only in the sample apps, because PatchLab needs to know their "
+            "users and records. Choose shop, clinic or school. For your own project, use the level "
+            "easy without --recipe.",
         )
     return [recipe for recipe in recipes if sample or not recipe.needs_sample]
 

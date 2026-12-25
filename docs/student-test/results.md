@@ -13,13 +13,13 @@
 
 ## Results
 
-"Finished alone" means that the student passed, without help and without Claude giving the answer. "Understood" means that answers 10 and 11 match the bug and the prevention that `/patchlab:review` shows for an easy lab in the shop app.
+From version 0.4.0, easy labs contain one of two bugs, so note which one each student had. "Finished alone" means that the student passed, without help and without Claude giving the answer. "Understood" means that answers 10 and 11 match the bug and the prevention that `/patchlab:review` shows for an easy lab in the shop app.
 
-| Student | System | Version | Installed first time | Finished alone | Minutes | Hints | Checks | Understood | Difficulty | Biggest problem |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| S1 | | | | | | | | | | |
-| S2 | | | | | | | | | | |
-| S3 | | | | | | | | | | |
+| Student | System | Version | Bug | Installed first time | Finished alone | Minutes | Hints | Checks | Understood | Difficulty | Biggest problem |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1 | | | | | | | | | | | |
+| S2 | | | | | | | | | | | |
+| S3 | | | | | | | | | | | |
 
 ## What to do with the results
 

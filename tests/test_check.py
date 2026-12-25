@@ -16,8 +16,11 @@ FIXED = '@router.get("/summary", dependencies=[Depends(require_user)])'
 SECRETS = ["report_summary", "/reports/summary", "reports.py"]
 
 
+FIRST = ("report_summary", "get_order", "find_wish", "get_receipt")
+
+
 def summary_first(items):
-    items.sort(key=lambda item: item[1].function not in ("report_summary", "get_order", "find_wish"))
+    items.sort(key=lambda item: item[1].function not in FIRST)
 
 
 @pytest.fixture(scope="session")
@@ -40,6 +43,9 @@ def lab_homes(tmp_path_factory):
         homes["sql"] = tmp_path_factory.mktemp("sql_home") / "home"
         patch.setenv("PATCHLAB_HOME", str(homes["sql"]))
         create_lab(SAMPLE_APPS["shop"], PYTHON, "raw-sql-query")
+        homes["error"] = tmp_path_factory.mktemp("error_home") / "home"
+        patch.setenv("PATCHLAB_HOME", str(homes["error"]))
+        create_lab(SAMPLE_APPS["shop"], PYTHON, "leaking-error")
     return homes
 
 
@@ -338,3 +344,51 @@ def test_review_explains_parameters(sql_lab):
     assert result["function"] == "find_wish" and "CWE-89" in result["owasp"]
     assert RAW in result["planted"] and SAFE in result["original"]
     assert "doubling quotes is easy to get wrong" in result["prevention"]
+
+
+# --- An error message that reveals internal details ---
+
+LEAK = "detail=str(error)"
+
+
+@pytest.fixture
+def error_lab(lab_homes, home):
+    return open_lab(lab_homes["error"], home)
+
+
+def edit_receipts(folder, old, new):
+    edit(folder, old, new, file="app/routers/documents.py")
+
+
+def test_own_message_passes(error_lab):
+    edit_receipts(error_lab, LEAK, 'detail="Please try again later"')
+    assert check()["verdict"] == "passed"
+
+
+def test_unchanged_error_is_not_fixed(error_lab):
+    result = check()
+    assert result["verdict"] == "not_fixed"
+    assert result["app_message"] == (
+        "The app works, but an error message still tells visitors about the inside of the app."
+    )
+
+
+def test_error_class_is_not_fixed(error_lab):
+    edit_receipts(error_lab, LEAK, "detail=type(error).__name__")
+    assert check()["verdict"] == "not_fixed"
+
+
+def test_removed_handler_is_app_broken(error_lab, monkeypatch):
+    edit_receipts(error_lab, "except OSError as error", "except ZeroDivisionError as error")
+    assert check()["verdict"] == "app_broken"
+    # PatchLab must notice this by itself, even if the app's own tests do not.
+    monkeypatch.setattr(lab, "run_project_tests", lambda *_: lab.TestResult("passed", ""))
+    result = check()
+    assert result["verdict"] == "app_broken"
+    assert "a failure is no longer handled" in result["app_message"]
+
+
+def test_review_explains_leak(error_lab):
+    result = review(give_up=True)
+    assert result["function"] == "get_receipt" and "CWE-209" in result["owasp"]
+    assert LEAK in result["planted"] and LEAK not in result["original"]

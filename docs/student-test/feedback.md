@@ -19,7 +19,7 @@ Copy this form into a message or document, fill it in, and send it to the person
 
 **What you learned**
 
-10. In your own words, what was the bug?
+10. In your own words, what was the bug, and what did `/patchlab:review` call it?
 11. How would you stop it from happening in your own app?
 
 **What you think**
