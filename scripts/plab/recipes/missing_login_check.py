@@ -7,7 +7,8 @@ from pathlib import Path
 
 from plab.errors import LabError
 from plab.login import (
-    FunctionNode, depends_on, find_login_functions, functions_in, parameter_dependency, parameters_of,
+    FunctionNode, depends_on, find_login_functions, functions_in, get_route, parameter_dependency,
+    parameters_of,
 )
 from plab.recipes.base import Candidate, Visit
 from plab.workspace import byte_range, parse_project
@@ -95,14 +96,11 @@ class _Dependency:
 
 def _dependencies(function: FunctionNode) -> Iterator[_Dependency]:
     """The dependencies of a function with exactly one route decorator, for GET."""
-    routes = [
-        d for d in function.decorator_list
-        if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "get"
-    ]
-    if len(routes) != 1:
+    route = get_route(function)
+    if route is None:
         return
     arguments = sorted(
-        [*routes[0].args, *routes[0].keywords], key=lambda n: (n.lineno, n.col_offset)
+        [*route.args, *route.keywords], key=lambda n: (n.lineno, n.col_offset)
     )
     for position, argument in enumerate(arguments):
         if (

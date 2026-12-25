@@ -64,6 +64,15 @@ def functions_in(tree: ast.AST) -> Iterator[FunctionNode]:
     return (n for n in ast.walk(tree) if isinstance(n, FunctionNode))
 
 
+def get_route(function: FunctionNode) -> ast.Call | None:
+    """The route decorator of a function that has exactly one, for GET."""
+    routes = [
+        d for d in function.decorator_list
+        if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "get"
+    ]
+    return routes[0] if len(routes) == 1 else None
+
+
 def last_name(node: ast.AST | None) -> str | None:
     """The last part of a name: "user" for both user and auth.user."""
     if isinstance(node, ast.Name):

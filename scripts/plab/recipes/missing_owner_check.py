@@ -6,7 +6,7 @@ from pathlib import Path
 
 from plab.errors import LabError
 from plab.login import (
-    FunctionNode, find_login_functions, functions_in, last_name, parameter_dependency,
+    FunctionNode, find_login_functions, functions_in, get_route, last_name, parameter_dependency,
     parameters_of,
 )
 from plab.recipes.base import Candidate, Visit
@@ -101,13 +101,10 @@ class MissingOwnerCheck:
 
 def _is_record_route(function: FunctionNode) -> bool:
     """Whether the function has one route decorator, for GET, with a path such as /orders/{id}."""
-    routes = [
-        d for d in function.decorator_list
-        if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "get"
-    ]
-    if len(routes) != 1:
+    route = get_route(function)
+    if route is None:
         return False
-    paths = [*routes[0].args[:1], *(k.value for k in routes[0].keywords if k.arg == "path")]
+    paths = [*route.args[:1], *(k.value for k in route.keywords if k.arg == "path")]
     return any(isinstance(p, ast.Constant) and "{" in str(p.value) for p in paths)
 
 

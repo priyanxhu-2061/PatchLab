@@ -12,7 +12,7 @@ class Candidate:
     method: str  # "get"
     line: int
     form: str  # how the check is written; each recipe has its own names
-    check: str  # the login function that protects the route
+    check: str  # the login function, or the parameter that holds a visitor's text
 
 
 @dataclass(frozen=True)
