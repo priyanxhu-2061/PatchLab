@@ -24,3 +24,9 @@ db.executemany("INSERT INTO trips VALUES (?, ?, ?)", [
     (2, 2, "Lumbini"),
     (3, 1, "Queen's Forest"),
 ])
+
+db.execute("CREATE TABLE exams (id INTEGER, student_id INTEGER, name TEXT)")
+db.executemany("INSERT INTO exams VALUES (?, ?, ?)", [
+    (1, 1, "Algebra"),
+    (2, 2, "Drawing"),
+])

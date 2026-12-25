@@ -24,3 +24,9 @@ db.executemany("INSERT INTO contacts VALUES (?, ?, ?)", [
     (2, "Mira", "Sita"),
     (3, "Dev", "O'Brien"),
 ])
+
+db.execute("CREATE TABLE visits (id INTEGER, doctor TEXT, name TEXT)")
+db.executemany("INSERT INTO visits VALUES (?, ?, ?)", [
+    (1, "Dev", "Check-up"),
+    (2, "Mira", "Vaccine"),
+])

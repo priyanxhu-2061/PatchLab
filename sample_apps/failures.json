@@ -1,0 +1,125 @@
+{
+  "shop": {
+    "get_receipt": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "works": "/receipts/2026",
+      "fails": "/receipts/2019",
+      "hidden": [
+        "shop-data",
+        "Errno",
+        "No such file",
+        "FileNotFoundError"
+      ]
+    },
+    "list_returns": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "works": "/returns/2026",
+      "fails": "/returns/2019",
+      "hidden": [
+        "returns_archive",
+        "no such table",
+        "OperationalError",
+        "sqlite"
+      ]
+    },
+    "get_delivery": {
+      "headers": {
+        "Authorization": "Bearer alice-token"
+      },
+      "works": "/deliveries/2026",
+      "fails": "/deliveries/2019",
+      "hidden": [
+        "parcels.shop.internal",
+        "8443",
+        "refused the connection",
+        "ConnectionError"
+      ]
+    }
+  },
+  "clinic": {
+    "get_lab_report": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "works": "/lab-reports/2026",
+      "fails": "/lab-reports/2019",
+      "hidden": [
+        "clinic-data",
+        "Errno",
+        "No such file",
+        "FileNotFoundError"
+      ]
+    },
+    "list_visits": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "works": "/visits/2026",
+      "fails": "/visits/2019",
+      "hidden": [
+        "visits_archive",
+        "no such table",
+        "OperationalError",
+        "sqlite"
+      ]
+    },
+    "get_insurance": {
+      "headers": {
+        "Authorization": "Bearer doctor-token"
+      },
+      "works": "/insurance/2026",
+      "fails": "/insurance/2019",
+      "hidden": [
+        "claims.clinic.internal",
+        "8443",
+        "refused the connection",
+        "ConnectionError"
+      ]
+    }
+  },
+  "school": {
+    "get_certificate": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "works": "/certificates/2026",
+      "fails": "/certificates/2019",
+      "hidden": [
+        "school-data",
+        "Errno",
+        "No such file",
+        "FileNotFoundError"
+      ]
+    },
+    "list_exams": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "works": "/exams/2026",
+      "fails": "/exams/2019",
+      "hidden": [
+        "exams_archive",
+        "no such table",
+        "OperationalError",
+        "sqlite"
+      ]
+    },
+    "get_bus": {
+      "headers": {
+        "X-Token": "student-token"
+      },
+      "works": "/buses/2026",
+      "fails": "/buses/2019",
+      "hidden": [
+        "transport.school.internal",
+        "8443",
+        "refused the connection",
+        "ConnectionError"
+      ]
+    }
+  }
+}

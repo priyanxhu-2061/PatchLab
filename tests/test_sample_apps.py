@@ -102,3 +102,32 @@ def test_lookup_routes_fit_no_older_recipe(name):
     assert (SAMPLE_APPS[name] / "app/database.py").is_file()
     assert len(RECIPES["missing-login-check"].find(SAMPLE_APPS[name])) == 4
     assert len(RECIPES["missing-owner-check"].find(SAMPLE_APPS[name])) == 3
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_failures_match_the_app(name, scratch):
+    failures = json.loads((SAMPLE_APPS[name].parent / "failures.json").read_text())[name]
+    assert len(failures) == 3
+    code = (
+        "import json, sys\nfrom fastapi.testclient import TestClient\nfrom app.main import app\n"
+        "c = TestClient(app)\nresults = []\n"
+        "for f in json.loads(sys.argv[1]).values():\n"
+        "    failed = c.get(f['fails'], headers=f['headers'])\n"
+        "    leaked = any(word.lower() in failed.text.lower() for word in f['hidden'])\n"
+        "    results.append([c.get(f['works'], headers=f['headers']).status_code,"
+        " failed.status_code, leaked, c.get(f['fails']).status_code])\n"
+        "print(json.dumps(results))\n"
+    )
+    process = subprocess.run(
+        [str(PYTHON), "-W", "ignore", "-c", code, json.dumps(failures)],
+        cwd=SAMPLE_APPS[name], env=safe_env(SAMPLE_APPS[name], scratch),
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(process.stdout) == [[200, 503, False, 401]] * 3
+
+
+@pytest.mark.parametrize("name", APPS)
+def test_failing_routes_fit_no_older_recipe(name):
+    assert (SAMPLE_APPS[name] / "app/partner.py").is_file()
+    older = ("missing-login-check", "missing-owner-check", "raw-sql-query")
+    assert [len(RECIPES[recipe].find(SAMPLE_APPS[name])) for recipe in older] == [4, 3, 3]

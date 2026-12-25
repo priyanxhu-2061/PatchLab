@@ -53,3 +53,14 @@ def test_search_finds_only_own_records():
         found = client.get(path, params={"name": own}, headers=STUDENT)
         assert found.json()["name"] == own
         assert client.get(path, params={"name": other}, headers=STUDENT).status_code == 404
+
+
+def test_this_year_works_and_old_years_fail_politely():
+    for name in ("certificates", "exams", "buses"):
+        assert client.get(f"/{name}/2026", headers=STUDENT).status_code == 200
+        assert client.get(f"/{name}/2019", headers=STUDENT).status_code == 503
+
+
+def test_exams_lists_only_own_records():
+    found = client.get("/exams/2026", headers=STUDENT).json()
+    assert [record["name"] for record in found] == ["Algebra"]

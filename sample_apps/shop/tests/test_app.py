@@ -59,3 +59,14 @@ def test_search_finds_only_own_records():
         found = client.get(path, params={"name": own}, headers=ALICE)
         assert found.json()["name"] == own
         assert client.get(path, params={"name": other}, headers=ALICE).status_code == 404
+
+
+def test_this_year_works_and_old_years_fail_politely():
+    for name in ("receipts", "returns", "deliveries"):
+        assert client.get(f"/{name}/2026", headers=ALICE).status_code == 200
+        assert client.get(f"/{name}/2019", headers=ALICE).status_code == 503
+
+
+def test_returns_lists_only_own_records():
+    found = client.get("/returns/2026", headers=ALICE).json()
+    assert [record["name"] for record in found] == ["Charger"]
