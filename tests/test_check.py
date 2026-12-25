@@ -17,7 +17,7 @@ SECRETS = ["report_summary", "/reports/summary", "reports.py"]
 
 
 def summary_first(items):
-    items.sort(key=lambda item: item[1].function not in ("report_summary", "get_order"))
+    items.sort(key=lambda item: item[1].function not in ("report_summary", "get_order", "find_wish"))
 
 
 @pytest.fixture(scope="session")
@@ -34,9 +34,12 @@ def lab_homes(tmp_path_factory):
             homes[name] = tmp_path_factory.mktemp(name + "_home") / "home"
             patch.setenv("PATCHLAB_HOME", str(homes[name]))
             create_lab(project, PYTHON, None)
-        homes["medium"] = tmp_path_factory.mktemp("medium_home") / "home"
-        patch.setenv("PATCHLAB_HOME", str(homes["medium"]))
-        create_lab(SAMPLE_APPS["shop"], PYTHON, level="medium")
+        homes["owner"] = tmp_path_factory.mktemp("owner_home") / "home"
+        patch.setenv("PATCHLAB_HOME", str(homes["owner"]))
+        create_lab(SAMPLE_APPS["shop"], PYTHON, "missing-owner-check")
+        homes["sql"] = tmp_path_factory.mktemp("sql_home") / "home"
+        patch.setenv("PATCHLAB_HOME", str(homes["sql"]))
+        create_lab(SAMPLE_APPS["shop"], PYTHON, "raw-sql-query")
     return homes
 
 
@@ -223,7 +226,7 @@ def test_command_line(folder):
     assert json.dumps(output)
 
 
-# --- The medium bug: a missing owner check ---
+# --- A missing owner check ---
 
 FOUND = 'def get_order(order_id: int, user: dict = Depends(require_user)):\n'
 OWNER_FIX = """\
@@ -233,28 +236,28 @@ OWNER_FIX = """\
 
 
 @pytest.fixture
-def medium(lab_homes, home):
-    return open_lab(lab_homes["medium"], home)
+def owner_lab(lab_homes, home):
+    return open_lab(lab_homes["owner"], home)
 
 
 def edit_order(folder, new):
     edit(folder, FOUND, new, file="app/routers/orders.py")
 
 
-def test_unchanged_owner_lab_is_not_fixed(medium):
+def test_unchanged_owner_lab_is_not_fixed(owner_lab):
     result = check()
     assert result["verdict"] == "not_fixed"
     assert result["app_message"] == "The app works, but a user can still open someone else's record."
 
 
 @pytest.mark.parametrize("status", [403, 404])
-def test_owner_fix_passes(medium, status):
-    edit_order(medium, FOUND + OWNER_FIX.format(status))
+def test_owner_fix_passes(owner_lab, status):
+    edit_order(owner_lab, FOUND + OWNER_FIX.format(status))
     assert check()["verdict"] == "passed"
 
 
-def test_locking_out_the_owner_is_app_broken(medium, monkeypatch):
-    edit_order(medium, FOUND + "    raise HTTPException(status_code=404)\n")
+def test_locking_out_the_owner_is_app_broken(owner_lab, monkeypatch):
+    edit_order(owner_lab, FOUND + "    raise HTTPException(status_code=404)\n")
     assert check()["verdict"] == "app_broken"
     # PatchLab must notice this by itself, even if the app's own tests do not.
     monkeypatch.setattr(lab, "run_project_tests", lambda *_: lab.TestResult("passed", ""))
@@ -265,16 +268,73 @@ def test_locking_out_the_owner_is_app_broken(medium, monkeypatch):
     )
 
 
-def test_removed_login_is_not_fixed(medium):
-    edit_order(medium, (
+def test_removed_login_is_not_fixed(owner_lab):
+    edit_order(owner_lab, (
         "def get_order(order_id: int):\n    if order_id == 3:\n"
         "        raise HTTPException(status_code=404)\n"
     ))
     assert check()["verdict"] == "not_fixed"
 
 
-def test_review_explains_owner_check(medium):
+def test_review_explains_owner_check(owner_lab):
     result = review(give_up=True)
     assert result["function"] == "get_order" and "CWE-639" in result["owasp"]
     assert '["owner"] != user["name"]' in result["original"]
     assert "!=" not in result["planted"]
+
+
+# --- A query built from raw text ---
+
+SEARCH = 'def find_wish(name: str, user: dict = Depends(require_user)):\n'
+RAW = """f"SELECT id, name FROM wishes WHERE owner = ? AND name = '{name}'", (user["name"],)"""
+SAFE = """"SELECT id, name FROM wishes WHERE owner = ? AND name = ?", (user["name"], name)"""
+
+
+@pytest.fixture
+def sql_lab(lab_homes, home):
+    return open_lab(lab_homes["sql"], home)
+
+
+def edit_search(folder, new, old=SEARCH):
+    edit(folder, old, new, file="app/routers/search.py")
+
+
+def test_parameters_pass(sql_lab):
+    edit_search(sql_lab, SAFE, old=RAW)
+    assert check()["verdict"] == "passed"
+
+
+def test_unchanged_query_is_not_fixed(sql_lab):
+    result = check()
+    assert result["verdict"] == "not_fixed"
+    assert result["app_message"] == (
+        "The app works, but text from a visitor can still change what a search does."
+    )
+
+
+def test_refusing_a_keyword_is_not_fixed(sql_lab):
+    edit_search(sql_lab, SEARCH + (
+        "    if ' OR ' in name.upper():\n        raise HTTPException(status_code=400)\n"
+    ))
+    assert check()["verdict"] == "not_fixed"
+
+
+def test_refusing_quotes_is_app_broken(sql_lab):
+    edit_search(sql_lab, SEARCH + (
+        "    if \"'\" in name:\n        raise HTTPException(status_code=400)\n"
+    ))
+    result = check()
+    assert result["verdict"] == "app_broken"
+    assert "Names can contain an apostrophe" in result["app_message"]
+
+
+def test_doubled_quotes_pass(sql_lab):
+    edit_search(sql_lab, SEARCH + "    name = name.replace(\"'\", \"''\")\n")
+    assert check()["verdict"] == "passed"
+
+
+def test_review_explains_parameters(sql_lab):
+    result = review(give_up=True)
+    assert result["function"] == "find_wish" and "CWE-89" in result["owasp"]
+    assert RAW in result["planted"] and SAFE in result["original"]
+    assert "doubling quotes is easy to get wrong" in result["prevention"]

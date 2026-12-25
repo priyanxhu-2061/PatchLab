@@ -212,7 +212,6 @@ def test_default_level_is_easy():
 def test_medium_level():
     code, output = command("start", "--sample", "shop", "--level", "medium", "--python", PYTHON)
     assert code == 0 and output["level"] == "medium"
-    assert output["briefing"] == "A user says they opened a record that belongs to someone else."
     answer = store.load_answer("lab-1")
     text = json.dumps(output)
     for secret in [answer.candidate.function, answer.candidate.file, answer.path]:
@@ -233,10 +232,32 @@ def test_level_and_recipe():
     assert command("start", "--sample", "--level", "hard")[1]["code"] == "bad_arguments"
 
 
-def test_visitors_are_not_in_the_lab():
-    state = create_lab(SAMPLE_APPS["shop"], PYTHON, level="medium")
+@pytest.mark.parametrize("recipe_id,report", [
+    ("missing-owner-check", "A user says they opened a record that belongs to someone else."),
+    ("raw-sql-query", "A tester typed some odd punctuation into a search"),
+])
+def test_medium_briefing_matches_the_bug(recipe_id, report):
+    code, output = command("start", "--sample", "shop", "--recipe", recipe_id, "--python", PYTHON)
+    assert code == 0 and output["level"] == "medium"
+    assert output["briefing"].startswith(report)
+
+
+def test_medium_can_choose_either_bug(monkeypatch):
+    made = set()
+    for wanted in ("missing-owner-check", "raw-sql-query"):
+        monkeypatch.setattr(
+            "random.shuffle", lambda items: items.sort(key=lambda item: item[0].id != wanted)
+        )
+        made.add(create_lab(SAMPLE_APPS["school"], PYTHON, level="medium").recipe_id)
+    assert made == {"missing-owner-check", "raw-sql-query"}
+
+
+@pytest.mark.parametrize("recipe_id", ["missing-owner-check", "raw-sql-query"])
+def test_requests_are_not_in_the_lab(recipe_id):
+    state = create_lab(SAMPLE_APPS["shop"], PYTHON, recipe_id)
     folder = Path(state.folder)
-    assert not list(folder.rglob("visitors.json"))
+    assert not list(folder.rglob("visitors.json")) + list(folder.rglob("lookups.json"))
     outputs = [command("hint")[1] for _ in range(3)] + [command("check")[1]]
     for text in map(json.dumps, outputs):
-        assert "visitors" not in text and "/orders/" not in text and "/addresses/" not in text
+        for secret in ("visitors", "lookups", "/orders/", "/addresses/", "/find", "Baker"):
+            assert secret not in text

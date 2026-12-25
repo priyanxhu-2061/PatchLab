@@ -34,6 +34,7 @@ class Recipe(Protocol):
     lesson: str
     prevention: str
     open_message: str  # what check says while the hole is open
+    broken_message: str  # what check says when still_works is false
     real_problem: str  # for an original that is already open; may use {file} and {function}
 
     def find(self, root: Path) -> list[Candidate]: ...

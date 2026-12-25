@@ -38,6 +38,7 @@ class MissingLoginCheck:
         "a token and expects 401."
     )
     open_message = "The app works, but private information is still open to visitors."
+    broken_message = ""  # never needed, because still_works is always true
     real_problem = (
         "In {file}, the route function {function} seems to require a login, but it answered a "
         "visitor who was not logged in."

@@ -43,6 +43,7 @@ class MissingOwnerCheck:
         "user's record and expects 404."
     )
     open_message = "The app works, but a user can still open someone else's record."
+    broken_message = "The app starts, but a user can no longer open their own record."
     real_problem = (
         "In {file}, the route function {function} seems to check who owns a record, but it "
         "answered another user."

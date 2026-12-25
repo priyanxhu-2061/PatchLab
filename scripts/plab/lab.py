@@ -167,7 +167,7 @@ def _choose_recipes(recipe_id: str | None, level: str | None, sample: str) -> li
         raise LabError(
             "level_needs_sample",
             f"Labs at the level {recipes[0].level} work only in the sample apps, because PatchLab "
-            "needs two known users and their records. Choose shop, clinic or school, or use the "
+            "needs known users and records. Choose shop, clinic or school, or use the "
             "level easy for your own project.",
         )
     return [recipe for recipe in recipes if sample or not recipe.needs_sample]
@@ -178,7 +178,7 @@ def _candidates(root: Path, recipes: list[Recipe]) -> list[tuple[Recipe, Candida
     if not found:
         raise LabError(
             "no_matching_code",
-            "PatchLab found no GET route with a login check that it knows how to remove. "
+            "PatchLab found no GET route with a security check that it knows how to remove. "
             "You can use a sample app instead.",
         )
     return found
@@ -359,7 +359,7 @@ def _grade(state: LabState, answer: Answer) -> tuple[str, str]:
     if tests.state == "none" and state.has_project_tests:
         return "app_broken", "The app starts, but its own tests can no longer be found."
     if not recipe.still_works(result.statuses):
-        return "app_broken", "The app starts, but a user can no longer open their own record."
+        return "app_broken", recipe.broken_message
     if not recipe.is_safe(result.statuses):
         return "not_fixed", recipe.open_message
     if tests.state == "none":
