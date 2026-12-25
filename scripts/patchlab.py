@@ -22,9 +22,11 @@ def start(options: argparse.Namespace) -> dict:
     if options.sample:
         python = options.python or lab.sample_python(options.setup)
         project = lab.choose_sample() if options.sample is ANY else lab.SAMPLE_APPS[options.sample]
-        state = lab.create_lab(project, python, options.recipe)
+        state = lab.create_lab(project, python, options.recipe, options.level)
     else:
-        state = lab.create_lab(options.project, options.python, options.recipe)
+        state = lab.create_lab(
+            options.project, options.python, options.recipe, options.level
+        )
     return {
         "app": Path(state.project).name,
         "lab_id": state.lab_id,
@@ -71,6 +73,9 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     command.add_argument("--setup", action="store_true", help="install the sample apps' packages")
     command.add_argument("--python", type=Path, help="the project's Python, if not in .venv")
     command.add_argument("--recipe", help="bug to plant")
+    command.add_argument(
+        "--level", choices=lab.LEVELS, help=f"default: {lab.DEFAULT_LEVEL}, or the recipe's level"
+    )
 
     for name, run, text in [
         ("hint", hint, "show the next hint"),

@@ -24,6 +24,8 @@ from plab.workspace import copy_project, fingerprint, project_files, scan_for_re
 
 SAMPLES = Path(__file__).parents[2] / "sample_apps"
 SAMPLE_APPS = {name: SAMPLES / name for name in ("shop", "clinic", "school")}
+LEVELS = list(dict.fromkeys(recipe.level for recipe in RECIPES.values()))
+DEFAULT_LEVEL = "easy"
 MAX_TRIES = 5
 WARNING = "This lab contains a deliberate bug. Do not deploy it."
 COACHING = "Coach the user. Do not find, name or fix the planted bug for them."
@@ -152,10 +154,26 @@ def check_project(project: Path) -> Path:
     return project
 
 
-def _candidates(root: Path, recipe_id: str | None) -> list[tuple[Recipe, Candidate]]:
+def _choose_recipes(recipe_id: str | None, level: str | None, sample: str) -> list[Recipe]:
     if recipe_id is not None and recipe_id not in RECIPES:
         raise LabError("unknown_recipe", f"Unknown recipe. Choose one of: {', '.join(RECIPES)}.")
-    recipes = [RECIPES[recipe_id]] if recipe_id else list(RECIPES.values())
+    if recipe_id and level and RECIPES[recipe_id].level != level:
+        raise LabError("bad_arguments", f"The recipe {recipe_id} does not have the level {level}.")
+    recipes = [
+        recipe for recipe in RECIPES.values()
+        if (recipe.id == recipe_id if recipe_id else recipe.level == (level or DEFAULT_LEVEL))
+    ]
+    if not sample and all(recipe.needs_sample for recipe in recipes):
+        raise LabError(
+            "level_needs_sample",
+            f"Labs at the level {recipes[0].level} work only in the sample apps, because PatchLab "
+            "needs two known users and their records. Choose shop, clinic or school, or use the "
+            "level easy for your own project.",
+        )
+    return [recipe for recipe in recipes if sample or not recipe.needs_sample]
+
+
+def _candidates(root: Path, recipes: list[Recipe]) -> list[tuple[Recipe, Candidate]]:
     found = [(recipe, candidate) for recipe in recipes for candidate in recipe.find(root)]
     if not found:
         raise LabError(
@@ -182,14 +200,17 @@ def _guarded(project: Path) -> Iterator[Path]:
         )
 
 
-def create_lab(project: Path, python: Path | None, recipe_id: str | None) -> LabState:
+def create_lab(
+    project: Path, python: Path | None, recipe_id: str | None = None, level: str | None = None
+) -> LabState:
     project = check_project(project)
+    recipes = _choose_recipes(recipe_id, level, sample_name(project))
     python = find_python(project, python)
     lab_id = None
     try:
         with _guarded(project) as scratch:
             lab_id = store.new_lab()
-            return _build(lab_id, project, python, recipe_id, scratch)
+            return _build(lab_id, project, python, recipes, scratch)
     except BaseException:
         if lab_id:
             store.delete_lab(lab_id)
@@ -211,9 +232,12 @@ def _try_project(project: Path, python: Path | None) -> dict:
         with _guarded(project) as scratch:
             root = scratch / "copy"
             copy_project(project, root)
-            candidates = _candidates(root, None)
+            sample = sample_name(project)
+            candidates = _candidates(
+                root, [recipe for recipe in RECIPES.values() if sample or not recipe.needs_sample]
+            )
             result["candidates"] = len(candidates)
-            verifier = Verifier(root, python, scratch, sample_name(project))
+            verifier = Verifier(root, python, scratch, sample)
             for recipe, candidate in candidates:
                 try:
                     verifier.verify(recipe, candidate)
@@ -235,11 +259,11 @@ def _try_project(project: Path, python: Path | None) -> dict:
 
 
 def _build(
-    lab_id: str, project: Path, python: Path, recipe_id: str | None, scratch: Path
+    lab_id: str, project: Path, python: Path, recipes: list[Recipe], scratch: Path
 ) -> LabState:
     root = store.lab_folder(lab_id)
     copy_project(project, root)
-    candidates = _candidates(root, recipe_id)
+    candidates = _candidates(root, recipes)
     random.shuffle(candidates)
     sample = sample_name(project)
     verifier = Verifier(root, python, scratch, sample, use_disguise=True)
@@ -334,6 +358,8 @@ def _grade(state: LabState, answer: Answer) -> tuple[str, str]:
         )
     if tests.state == "none" and state.has_project_tests:
         return "app_broken", "The app starts, but its own tests can no longer be found."
+    if not recipe.still_works(result.statuses):
+        return "app_broken", "The app starts, but a user can no longer open their own record."
     if not recipe.is_safe(result.statuses):
         return "not_fixed", recipe.open_message
     if tests.state == "none":

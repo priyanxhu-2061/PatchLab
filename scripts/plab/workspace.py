@@ -82,6 +82,14 @@ def parse_project(root: Path) -> Iterator[tuple[str, ast.Module]]:
             continue
 
 
+def byte_range(source: bytes, node: ast.AST) -> tuple[int, int]:
+    """Where a node starts and ends in the encoded source."""
+    lines = source.splitlines(keepends=True)
+    start = sum(map(len, lines[:node.lineno - 1])) + node.col_offset
+    end = sum(map(len, lines[:node.end_lineno - 1])) + node.end_col_offset
+    return start, end
+
+
 def fingerprint(root: Path) -> str:
     digest = hashlib.sha256()
     for path, file in sorted((f.relative_to(root).as_posix(), f) for f in project_files(root)):

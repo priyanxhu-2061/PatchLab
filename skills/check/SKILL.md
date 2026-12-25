@@ -19,7 +19,7 @@ Explain the verdict in one or two sentences:
 | Verdict | Say |
 | --- | --- |
 | `passed` | The hole is closed and the app still works. Suggest `/patchlab:review`. |
-| `needs_review` | The hole is closed, but the project has no tests of its own. Read `changes`. Say whether the login check looks correct and still lets real users in. |
+| `needs_review` | The hole is closed, but the project has no tests of its own. Read `changes`. Say whether the fix looks correct and still lets the right users in. |
 | `not_fixed` | The app works, but the hole is still open. Suggest `/patchlab:hint`. |
 | `app_broken` | Explain `app_message`. The fix broke something, so this does not count as solved. |
 

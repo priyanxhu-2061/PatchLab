@@ -9,7 +9,7 @@ from conftest import PYTHON, SAMPLE_APP
 
 from plab import lab, store
 from plab.errors import LabError
-from plab.lab import create_lab
+from plab.lab import SAMPLE_APPS, create_lab
 from plab.recipes import RECIPES
 from plab.runner import probe
 from plab.workspace import fingerprint
@@ -202,3 +202,41 @@ def test_planted_copy_that_does_not_start_is_skipped(sample, monkeypatch):
     monkeypatch.setattr(lab.random, "shuffle", lambda items: items.sort(key=lambda i: i[1].file, reverse=True))
     state = create_lab(sample, PYTHON, None)
     assert store.load_answer(state.lab_id).candidate.function == "read_audit_log"
+
+
+def test_default_level_is_easy():
+    for _ in range(2):
+        assert command("start", "--sample", "--python", PYTHON)[1]["level"] == "easy"
+
+
+def test_medium_level():
+    code, output = command("start", "--sample", "shop", "--level", "medium", "--python", PYTHON)
+    assert code == 0 and output["level"] == "medium"
+    assert output["briefing"] == "A user says they opened a record that belongs to someone else."
+    answer = store.load_answer("lab-1")
+    text = json.dumps(output)
+    for secret in [answer.candidate.function, answer.candidate.file, answer.path]:
+        assert secret not in text
+
+
+def test_medium_needs_sample(sample, home):
+    for option in [("--level", "medium"), ("--recipe", "missing-owner-check")]:
+        code, output = command("start", "--project", sample, *option, "--python", PYTHON)
+        assert code == 1 and output["code"] == "level_needs_sample"
+    assert files_in(home) == []
+
+
+def test_level_and_recipe():
+    arguments = ["start", "--sample", "shop", "--python", PYTHON, "--recipe", "missing-owner-check"]
+    assert command(*arguments, "--level", "easy")[1]["code"] == "bad_arguments"
+    assert command(*arguments)[1]["level"] == "medium"
+    assert command("start", "--sample", "--level", "hard")[1]["code"] == "bad_arguments"
+
+
+def test_visitors_are_not_in_the_lab():
+    state = create_lab(SAMPLE_APPS["shop"], PYTHON, level="medium")
+    folder = Path(state.folder)
+    assert not list(folder.rglob("visitors.json"))
+    outputs = [command("hint")[1] for _ in range(3)] + [command("check")[1]]
+    for text in map(json.dumps, outputs):
+        assert "visitors" not in text and "/orders/" not in text and "/addresses/" not in text

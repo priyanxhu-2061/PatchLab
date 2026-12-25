@@ -27,7 +27,7 @@ def test_every_route_makes_a_valid_lab(name):
     _, output = command("trial", SAMPLE_APPS[name], "--python", PYTHON)
     [result] = output["projects"]
     assert result["error"] is None and result["rejected"] == {}
-    assert result["candidates"] == result["valid"] >= 4
+    assert result["candidates"] == result["valid"] == 7
 
 
 @pytest.mark.parametrize("name,form", [("shop", "decorator"), ("clinic", "parameter"), ("school", "parameter")])

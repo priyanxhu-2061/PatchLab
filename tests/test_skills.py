@@ -26,7 +26,7 @@ def test_skill(name):
 
 
 def test_start_has_argument_hint():
-    assert read("start")[0]["argument-hint"] == '"[shop, clinic, school or project folder]"'
+    assert read("start")[0]["argument-hint"] == '"[shop, clinic, school or project folder] [easy or medium]"'
 
 
 def test_review_ends_honestly():

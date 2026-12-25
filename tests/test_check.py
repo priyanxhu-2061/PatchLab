@@ -8,7 +8,7 @@ from test_create_lab import command
 
 from plab import lab, store
 from plab.errors import LabError
-from plab.lab import check, create_lab, hint, review
+from plab.lab import SAMPLE_APPS, check, create_lab, hint, review
 from plab.workspace import copy_project
 
 PLANTED = '@router.get("/summary")'
@@ -17,7 +17,7 @@ SECRETS = ["report_summary", "/reports/summary", "reports.py"]
 
 
 def summary_first(items):
-    items.sort(key=lambda item: item[1].function != "report_summary")
+    items.sort(key=lambda item: item[1].function not in ("report_summary", "get_order"))
 
 
 @pytest.fixture(scope="session")
@@ -34,6 +34,9 @@ def lab_homes(tmp_path_factory):
             homes[name] = tmp_path_factory.mktemp(name + "_home") / "home"
             patch.setenv("PATCHLAB_HOME", str(homes[name]))
             create_lab(project, PYTHON, None)
+        homes["medium"] = tmp_path_factory.mktemp("medium_home") / "home"
+        patch.setenv("PATCHLAB_HOME", str(homes["medium"]))
+        create_lab(SAMPLE_APPS["shop"], PYTHON, level="medium")
     return homes
 
 
@@ -218,3 +221,60 @@ def test_command_line(folder):
     assert command("review", "--give-up")[1]["function"] == "report_summary"
     assert command("hint", "--lab", "lab-7")[1]["code"] == "no_lab"
     assert json.dumps(output)
+
+
+# --- The medium bug: a missing owner check ---
+
+FOUND = 'def get_order(order_id: int, user: dict = Depends(require_user)):\n'
+OWNER_FIX = """\
+    if find_record(ORDERS, order_id) and find_record(ORDERS, order_id)["owner"] != user["name"]:
+        raise HTTPException(status_code={})
+"""
+
+
+@pytest.fixture
+def medium(lab_homes, home):
+    return open_lab(lab_homes["medium"], home)
+
+
+def edit_order(folder, new):
+    edit(folder, FOUND, new, file="app/routers/orders.py")
+
+
+def test_unchanged_owner_lab_is_not_fixed(medium):
+    result = check()
+    assert result["verdict"] == "not_fixed"
+    assert result["app_message"] == "The app works, but a user can still open someone else's record."
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_owner_fix_passes(medium, status):
+    edit_order(medium, FOUND + OWNER_FIX.format(status))
+    assert check()["verdict"] == "passed"
+
+
+def test_locking_out_the_owner_is_app_broken(medium, monkeypatch):
+    edit_order(medium, FOUND + "    raise HTTPException(status_code=404)\n")
+    assert check()["verdict"] == "app_broken"
+    # PatchLab must notice this by itself, even if the app's own tests do not.
+    monkeypatch.setattr(lab, "run_project_tests", lambda *_: lab.TestResult("passed", ""))
+    result = check()
+    assert result["verdict"] == "app_broken"
+    assert result["app_message"] == (
+        "The app starts, but a user can no longer open their own record."
+    )
+
+
+def test_removed_login_is_not_fixed(medium):
+    edit_order(medium, (
+        "def get_order(order_id: int):\n    if order_id == 3:\n"
+        "        raise HTTPException(status_code=404)\n"
+    ))
+    assert check()["verdict"] == "not_fixed"
+
+
+def test_review_explains_owner_check(medium):
+    result = review(give_up=True)
+    assert result["function"] == "get_order" and "CWE-639" in result["owasp"]
+    assert '["owner"] != user["name"]' in result["original"]
+    assert "!=" not in result["planted"]

@@ -11,7 +11,7 @@ class Candidate:
     function: str
     method: str  # "get"
     line: int
-    form: str  # "decorator" or "parameter"
+    form: str  # how the check is written; each recipe has its own names
     check: str  # the login function that protects the route
 
 
@@ -26,7 +26,8 @@ class Visit:
 class Recipe(Protocol):
     id: str
     title: str
-    level: str
+    level: str  # easy, medium or hard
+    needs_sample: bool  # whether labs are only possible in the sample apps
     owasp: str
     briefing: str
     hints: tuple[str, str, str]  # may use {area} and {file}

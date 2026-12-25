@@ -10,13 +10,14 @@ from plab.login import (
     FunctionNode, depends_on, find_login_functions, functions_in, parameter_dependency, parameters_of,
 )
 from plab.recipes.base import Candidate, Visit
-from plab.workspace import parse_project
+from plab.workspace import byte_range, parse_project
 
 
 class MissingLoginCheck:
     id = "missing-login-check"
     title = "Missing login check"
     level = "easy"
+    needs_sample = False
     owasp = "A07:2025 Authentication Failures (CWE-306)"
     briefing = "A tester says they could read private information without logging in."
     hints = (
@@ -129,15 +130,11 @@ def _is_used(parameter: str | None, function: FunctionNode) -> bool:
 
 def _remove(source: bytes, items: list[tuple[ast.AST, ast.AST]], index: int) -> bytes:
     """Remove one item from a comma-separated list, together with one comma."""
-    line_starts = [0]
-    for line in source.splitlines(keepends=True):
-        line_starts.append(line_starts[-1] + len(line))
-
     def start(i: int) -> int:
-        return line_starts[items[i][0].lineno - 1] + items[i][0].col_offset
+        return byte_range(source, items[i][0])[0]
 
     def end(i: int) -> int:
-        return line_starts[items[i][1].end_lineno - 1] + items[i][1].end_col_offset
+        return byte_range(source, items[i][1])[1]
 
     if index + 1 < len(items):
         return source[:start(index)] + source[start(index + 1):]
