@@ -27,7 +27,7 @@ def test_every_route_makes_a_valid_lab(name):
     assert result["candidates"] == result["valid"] >= 4
 
 
-@pytest.mark.parametrize("name,form", zip(APPS, ["decorator", "parameter", "parameter"]))
+@pytest.mark.parametrize("name,form", [("shop", "decorator"), ("clinic", "parameter"), ("school", "parameter")])
 def test_login_style(name, form):
     candidates = RECIPES["missing-login-check"].find(SAMPLE_APPS[name])
     assert {c.form for c in candidates} == {form}

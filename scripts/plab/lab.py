@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from plab import store
+from plab.disguise import disguise
 from plab.errors import LabError
 from plab.recipes import RECIPES
 from plab.recipes.base import Candidate, Recipe
@@ -40,6 +41,8 @@ class Verifier:
     python: Path
     scratch: Path
     clean_tests: TestResult | None = None  # from the clean copy, once it has run
+    use_disguise: bool = False
+    disguised: bool | None = None  # None until the first clean check is done
 
     def verify(self, recipe: Recipe, candidate: Candidate) -> Answer:
         """Check the clean, planted and restored copy. The copy ends up restored."""
@@ -64,6 +67,9 @@ class Verifier:
                 f"graded. Last output:\n{self.clean_tests.output}",
             )
 
+        if self.use_disguise and self.disguised is None:
+            self.disguised = self._disguise(candidate)
+
         file = self.root / candidate.file
         source = file.read_bytes()
         try:
@@ -79,6 +85,21 @@ class Verifier:
             candidate, *_route_sources(source, planted, candidate),
             sorted(map(list, clean.routes)), clean.path,
         )
+
+    def _disguise(self, candidate: Candidate) -> bool:
+        """Rename variables in the clean copy. Undo it if the app no longer works the same."""
+        before = {file: file.read_bytes() for file in project_files(self.root)}
+        # Renaming never moves a line, so the candidates that were found stay correct.
+        if not disguise(self.root, seed=random.randrange(2**32)):
+            return False
+        try:
+            self._expect(candidate, protected=True, failure="disguise_broke_app")
+        except (Rejected, LabError):
+            for file, source in before.items():
+                if file.read_bytes() != source:
+                    file.write_bytes(source)
+            return False
+        return True
 
     def _expect(self, candidate: Candidate, protected: bool, failure: str) -> None:
         if self._probe(candidate).protected is not protected:
@@ -212,7 +233,7 @@ def _build(
     copy_project(project, root)
     candidates = _candidates(root, recipe_id)
     random.shuffle(candidates)
-    verifier = Verifier(root, python, scratch)
+    verifier = Verifier(root, python, scratch, use_disguise=True)
     for recipe, candidate in candidates[:MAX_TRIES]:
         try:
             answer = verifier.verify(recipe, candidate)
@@ -236,6 +257,7 @@ def _build(
         lab_id=lab_id, project=str(project), folder=str(root), python=str(python),
         recipe_id=recipe.id, level=recipe.level, status="active", hints_used=0,
         has_project_tests=verifier.clean_tests.state != "none",
+        disguised=verifier.disguised,
     )
     store.save_state(state)
     return state

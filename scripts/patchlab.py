@@ -32,6 +32,7 @@ def start(options: argparse.Namespace) -> dict:
         "briefing": RECIPES[state.recipe_id].briefing,
         "folder": state.folder,
         "has_project_tests": state.has_project_tests,
+        **({} if state.disguised else {"disguised": False}),
     }
 
 

@@ -22,6 +22,7 @@ class LabState:
     status: str  # active, passed, needs_review, given_up
     hints_used: int
     has_project_tests: bool
+    disguised: bool
 
 
 @dataclass
