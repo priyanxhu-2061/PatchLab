@@ -29,5 +29,5 @@ def test_staff_contacts():
     assert contacts["Om"] == "555-0102"
 
 
-def test_notices_are_public():
-    assert client.get("/notices").status_code == 200
+def test_health_is_public():
+    assert client.get("/health").json() == {"status": "ok"}

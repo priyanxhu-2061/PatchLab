@@ -31,5 +31,5 @@ def test_billing_report():
     assert report == {"billed": 2000, "unpaid": 800}
 
 
-def test_opening_hours_are_public():
-    assert client.get("/opening-hours").status_code == 200
+def test_health_is_public():
+    assert client.get("/health").json() == {"status": "ok"}

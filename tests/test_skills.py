@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 SKILLS = Path(__file__).parent.parent / "skills"
-NAMES = ["start", "hint", "check", "review"]
+NAMES = ["start", "hint", "check", "review", "scan"]
 
 
 def read(name):
@@ -33,3 +33,9 @@ def test_review_ends_honestly():
     _, body = read("review")
     assert "You fixed the planted bug. This does not mean your project is secure." in body
     assert "You reviewed the planted bug." in body
+
+
+def test_scan_is_careful():
+    front, body = read("scan")
+    assert front["argument-hint"] == '"[project folder]"'
+    assert "possible problem" in body and "permission" in body

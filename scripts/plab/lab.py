@@ -132,7 +132,7 @@ def _route_sources(source: bytes, planted: bytes, candidate: Candidate) -> tuple
     return text(source, before[index]), text(planted, functions(planted)[index])
 
 
-def _check_project(project: Path) -> Path:
+def check_project(project: Path) -> Path:
     if not project.is_dir():
         raise LabError("project_not_found", f"There is no folder at {project}.")
     project = project.resolve()
@@ -175,7 +175,7 @@ def _guarded(project: Path) -> Iterator[Path]:
 
 
 def create_lab(project: Path, python: Path | None, recipe_id: str | None) -> LabState:
-    project = _check_project(project)
+    project = check_project(project)
     python = find_python(project, python)
     lab_id = None
     try:
@@ -198,7 +198,7 @@ def _try_project(project: Path, python: Path | None) -> dict:
     result = {"project": project.absolute().name, "candidates": 0}
     error, error_message = None, None
     try:
-        project = _check_project(project)
+        project = check_project(project)
         python = find_python(project, python)
         with _guarded(project) as scratch:
             root = scratch / "copy"

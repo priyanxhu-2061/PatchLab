@@ -26,5 +26,3 @@ STAFF = [
     {"name": "Tara", "phone": "555-0101"},
     {"name": "Om", "phone": "555-0102"},
 ]
-
-NOTICES = [{"title": "Sports day", "day": "Friday"}]

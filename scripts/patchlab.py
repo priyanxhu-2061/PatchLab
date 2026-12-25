@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from plab import lab
+from plab import lab, scan
 from plab.errors import LabError
 from plab.recipes import RECIPES
 
@@ -34,6 +34,10 @@ def start(options: argparse.Namespace) -> dict:
         "has_project_tests": state.has_project_tests,
         **({} if state.disguised else {"disguised": False}),
     }
+
+
+def scan_command(options: argparse.Namespace) -> dict:
+    return scan.scan_report(options.project)
 
 
 def trial(options: argparse.Namespace) -> dict:
@@ -77,6 +81,10 @@ def parse(arguments: list[str]) -> argparse.Namespace:
         command.set_defaults(run=run)
         command.add_argument("--lab", metavar="ID", help="such as lab-2; default: the newest lab")
     command.add_argument("--give-up", action="store_true", help="show the answer now")
+
+    command = commands.add_parser("scan", help="list routes that may be missing a login check")
+    command.set_defaults(run=scan_command)
+    command.add_argument("--project", type=Path, required=True, help="folder to read")
 
     command = commands.add_parser("trial", help="test projects without keeping a lab")
     command.set_defaults(run=trial)
