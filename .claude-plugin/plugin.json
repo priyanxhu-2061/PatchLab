@@ -1,0 +1,8 @@
+{
+  "name": "patchlab",
+  "version": "0.1.0",
+  "description": "Practice finding and fixing security bugs in a safe copy of your own FastAPI project",
+  "author": { "name": "Priyanshu Verma" },
+  "license": "MIT",
+  "keywords": ["security", "education", "fastapi", "secure-coding"]
+}
